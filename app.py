@@ -162,8 +162,8 @@ def clean(items):
         pid = it["id"] or nxt
         if not it["id"]:
             nxt += 1
-        img = txt(it.get("img"), 500)
-        if img and not img.startswith("https://"):
+        img = txt(it.get("img"), 1_500_000)
+        if img and not (img.startswith("https://") or img.startswith("data:image/jpeg;base64,") or img.startswith("data:image/png;base64,") or img.startswith("data:image/webp;base64,")):
             img = ""
         name_uz, name_ru = txt(it.get("name_uz"), 120), txt(it.get("name_ru"), 120)
         if not (name_uz or name_ru):
@@ -286,7 +286,7 @@ class H(BaseHTTPRequestHandler):
 
     def body(self):
         try:
-            n = min(int(self.headers.get("Content-Length") or 0), 1_000_000)
+            n = min(int(self.headers.get("Content-Length") or 0), 8_000_000)
             return json.loads(self.rfile.read(n) or b"{}")
         except (ValueError, TypeError):
             return {}
@@ -295,6 +295,12 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0].split("#")[0]
         if p in ("/", "/index.html"):
             return self.send(200, render_index(), "text/html; charset=utf-8")
+        if p in ("/admin", "/admin.html"):
+            try:
+                with open(os.path.join(BASE, "admin.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8")
+            except OSError:
+                return self.send(404, {"error": "Admin sahifasi topilmadi"})
         if p == "/logo":
             lp = find_logo()
             if not lp:
