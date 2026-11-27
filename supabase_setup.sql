@@ -1,5 +1,4 @@
--- Supabase → SQL Editor → New query → Run
-
+-- Supabase → SQL Editor → New query → Run (qayta ishga tushirish xavfsiz)
 create table if not exists products (
   id bigint primary key,
   emoji text default '🎮',
@@ -26,7 +25,13 @@ create table if not exists orders (
   created_at timestamptz default now()
 );
 
--- RLS yoqilgan, policy YO'Q: brauzerdan (anon kalit bilan) hech kim o'qiy/yoza olmaydi.
--- Faqat sizning Flask serveringiz (service_role kaliti) ishlaydi.
+-- updated_at avtomatik yangilansin
+create or replace function set_updated_at() returns trigger as $$
+begin new.updated_at = now(); return new; end; $$ language plpgsql;
+drop trigger if exists products_updated on products;
+create trigger products_updated before update on products
+  for each row execute function set_updated_at();
+
+-- RLS yoqilgan, policy yo'q: faqat sizning serveringiz (service_role) o'qiy/yoza oladi
 alter table products enable row level security;
 alter table orders enable row level security;
