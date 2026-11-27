@@ -552,7 +552,15 @@ function render(){
   ["n1","n2","bdg","hT","hS","browse","dT","foot"].forEach(k=>$(k).textContent=t(k==="dT"?"deals":k));
   document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===lang));
   const live=products.filter(p=>!p.sold);
-  $("stats").replaceChildren(stat("✅",products.length,t("s1")),stat("🛒",live.length,t("s2")),stat("🏆",products.length-live.length,t("s3")),stat("🎧",t("s4v"),t("s4")));
+  const supportStat=stat("🎧",t("s4v"),t("s4"));
+  supportStat.style.cursor="pointer";
+  supportStat.setAttribute("role","link");
+  supportStat.setAttribute("tabindex","0");
+  supportStat.setAttribute("aria-label",t("s4")+" — Telegram");
+  const openSupport=()=>window.open("https://t.me/Fayzik_ffstrem","_blank","noopener,noreferrer");
+  supportStat.addEventListener("click",openSupport);
+  supportStat.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSupport()}});
+  $("stats").replaceChildren(stat("✅",products.length,t("s1")),stat("🛒",live.length,t("s2")),stat("🏆",products.length-live.length,t("s3")),supportStat);
 
   const cats=$("cats");cats.replaceChildren();
   GR.forEach(g=>{
