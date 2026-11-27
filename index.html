@@ -552,15 +552,7 @@ function render(){
   ["n1","n2","bdg","hT","hS","browse","dT","foot"].forEach(k=>$(k).textContent=t(k==="dT"?"deals":k));
   document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===lang));
   const live=products.filter(p=>!p.sold);
-  const supportStat=stat("🎧",t("s4v"),t("s4"));
-  supportStat.style.cursor="pointer";
-  supportStat.setAttribute("role","link");
-  supportStat.setAttribute("tabindex","0");
-  supportStat.setAttribute("aria-label",t("s4")+" — Telegram");
-  const openSupport=()=>window.open("https://t.me/Fayzik_ffstrem","_blank","noopener,noreferrer");
-  supportStat.addEventListener("click",openSupport);
-  supportStat.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSupport()}});
-  $("stats").replaceChildren(stat("✅",products.length,t("s1")),stat("🛒",live.length,t("s2")),stat("🏆",products.length-live.length,t("s3")),supportStat);
+  $("stats").replaceChildren(stat("✅",products.length,t("s1")),stat("🛒",live.length,t("s2")),stat("🏆",products.length-live.length,t("s3")),stat("🎧",t("s4v"),t("s4")));
 
   const cats=$("cats");cats.replaceChildren();
   GR.forEach(g=>{
@@ -579,7 +571,7 @@ function render(){
   const mx=Math.max(1,...products.map(p=>p.skins||0));
   list.forEach(p=>{
     const c=el("article","card"+(p.sold?" sold":"")),pic=el("div","pic",p.emoji||"🎮");
-    if(typeof p.img==="string"&&p.img.startsWith("https://")){const im=el("img");im.src=p.img;im.alt="";im.loading="lazy";im.onerror=()=>im.remove();pic.append(im)}
+    if(typeof p.img==="string"&&(p.img.startsWith("https://")||p.img.startsWith("data:image/"))){const im=el("img");im.src=p.img;im.alt="";im.loading="lazy";im.onerror=()=>im.remove();pic.append(im)}
     pic.append(p.sold?el("span","lv s",t("sold")):el("span","lv",t("lvl")+" "+p.level));
     const bar=el("div","bar"),pt=el("i");pt.style.left=Math.min(96,(p.skins||0)/mx*100)+"%";bar.append(pt);
     const meta=el("div","meta");meta.append(el("span","",t("skins")+" "+p.skins),el("span","",t("lvl")+" "+p.level));
