@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>FAYZIK SHOP — Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#17171c;--line:#5d3b17;--gold:#ffb23f;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#291807 0,transparent 32%),var(--bg);color:#fff;font:15px system-ui,Arial}
+.wrap{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:22px}
+h1{font-size:24px;margin:0}.brand{color:var(--gold)}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:linear-gradient(145deg,#1a1a20,#111115);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 12px 35px #0005}
+button,.btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(110deg,#ffe0a0,#f39a25);color:#1b1004;font-weight:800;cursor:pointer}
+button.secondary{background:#29272a;color:#eee;border:1px solid #51402c}button.danger{background:#542323;color:#ffdede;border:1px solid #8a3939}
+input,textarea,select{width:100%;background:#0e0e12;color:#fff;border:1px solid #494044;border-radius:9px;padding:11px;font:inherit;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--gold)}label{display:block;color:#d7c8b6;font-size:13px;margin:12px 0 6px}
+.login{max-width:420px;margin:10vh auto}.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wide{grid-column:1/-1}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.preview{width:100%;height:180px;border:1px dashed #765323;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#0d0d10;color:#aaa}
+.preview img{width:100%;height:100%;object-fit:contain}.list{display:grid;gap:10px;margin-top:16px}
+.item{display:grid;grid-template-columns:72px 1fr auto;gap:13px;align-items:center;background:#101014;border:1px solid #383039;border-radius:12px;padding:10px}
+.thumb{width:72px;height:72px;border-radius:9px;background:#252128;display:grid;place-items:center;overflow:hidden;font-size:28px}
+.thumb img{width:100%;height:100%;object-fit:cover}.muted{color:var(--muted);font-size:13px}.item b{display:block;margin-bottom:4px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.msg{margin:12px 0;color:#ffca76;min-height:20px}
+@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.item{grid-template-columns:58px 1fr}.thumb{width:58px;height:58px}.item .actions{grid-column:1/-1}.top{align-items:flex-start}}
+</style></head>
+<body><div class="wrap">
+<section id="login" class="card login"><h1><span class="brand">FAYZIK</span> SHOP ADMIN</h1><p class="sub">Admin paneliga kirish</p>
+<label>Admin paroli</label><input id="password" type="password" autocomplete="current-password" placeholder="Parolni kiriting">
+<div class="row" style="margin-top:15px"><button id="loginBtn">Kirish</button><a class="muted" href="/">Do‘konga qaytish</a></div><div id="loginMsg" class="msg"></div></section>
+
+<main id="app" class="hidden">
+<header class="top"><div><h1><span class="brand">FAYZIK</span> SHOP — Admin</h1><div class="sub">Akkauntlarni boshqarish · Rasmlar · Narxlar · Tavsiflar</div></div>
+<div class="row"><a href="/" style="color:#ffd08a">Do‘konni ko‘rish</a><button class="secondary" id="logout">Chiqish</button></div></header>
+<section class="card"><div class="row" style="justify-content:space-between"><h2 id="formTitle" style="margin:0">Yangi akkaunt qo‘shish</h2><button class="secondary" id="reset">Tozalash</button></div>
+<div class="grid">
+<div><label>Akkaunt nomi (UZ)</label><input id="name_uz" maxlength="120" placeholder="Masalan: 50 ta skinli akkaunt"></div>
+<div><label>Akkaunt nomi (RU)</label><input id="name_ru" maxlength="120" placeholder="Название аккаунта"></div>
+<div class="wide"><label>Tavsif (UZ)</label><textarea id="desc_uz" rows="2" maxlength="1000" placeholder="Akkaunt haqida batafsil..."></textarea></div>
+<div class="wide"><label>Tavsif (RU)</label><textarea id="desc_ru" rows="2" maxlength="1000" placeholder="Описание аккаунта..."></textarea></div>
+<div><label>Narxi (so‘m)</label><input id="price" type="number" min="0" step="1000" value="150000"></div>
+<div><label>Kategoriya</label><select id="group"><option value="cheap">Arzon</option><option value="mid">O‘rta</option><option value="premium">Premium</option></select></div>
+<div><label>Daraja (LVL)</label><input id="level" type="number" min="0" max="999" value="1"></div>
+<div><label>Skin soni</label><input id="skins" type="number" min="0" max="9999" value="0"></div>
+<div><label>Emoji</label><input id="emoji" maxlength="8" value="🎮"></div>
+<div><label>Sotuv holati</label><select id="sold"><option value="false">Sotuvda</option><option value="true">Sotilgan</option></select></div>
+<div class="wide"><label>Akkaunt rasmi (JPG, PNG yoki WEBP)</label><input id="image" type="file" accept="image/jpeg,image/png,image/webp"><div class="sub">Rasm avtomatik kichraytiriladi. Tavsiya: 1 ta akkaunt uchun 1 ta rasm.</div></div>
+<div class="wide preview" id="preview">Rasm tanlanmagan</div>
+<div class="wide row"><button id="save">Akkauntni saqlash</button><span id="formMsg" class="msg"></span></div>
+</div></section>
+<section style="margin-top:22px"><div class="row" style="justify-content:space-between"><h2>Akkauntlar ro‘yxati</h2><button class="secondary" id="reload">Yangilash</button></div><div id="list" class="list"></div></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem("fz_admin_token")||"",products=[],editing=null,imageData="";
+const msg=(id,s)=>$(id).textContent=s;
+async function api(url,opts={}){opts.headers={...(opts.headers||{}),...(token?{Authorization:"Bearer "+token}:{})};const r=await fetch(url,opts);let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Error(d.error||"Server xatosi");return d}
+function showApp(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");load()}
+function loggedOut(){token="";sessionStorage.removeItem("fz_admin_token");$("app").classList.add("hidden");$("login").classList.remove("hidden")}
+async function login(){msg("loginMsg","Tekshirilmoqda...");try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Parol noto‘g‘ri");token=d.token;sessionStorage.setItem("fz_admin_token",token);showApp()}catch(e){msg("loginMsg",e.message)}}
+$("loginBtn").onclick=login;$("password").onkeydown=e=>{if(e.key==="Enter")login()};$("logout").onclick=loggedOut;
+function clearForm(){editing=null;imageData="";$("formTitle").textContent="Yangi akkaunt qo‘shish";["name_uz","name_ru","desc_uz","desc_ru"].forEach(k=>$(k).value="");$("price").value=150000;$("group").value="cheap";$("level").value=1;$("skins").value=0;$("emoji").value="🎮";$("sold").value="false";$("image").value="";$("preview").textContent="Rasm tanlanmagan";$("save").textContent="Akkauntni saqlash";msg("formMsg","")}
+$("reset").onclick=clearForm;
+$("image").onchange=async()=>{const f=$("image").files[0];if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)){msg("formMsg","Faqat JPG, PNG yoki WEBP rasm yuklang.");return}
+try{const url=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=reject;rd.readAsDataURL(f)});const im=new Image();im.src=url;await im.decode();const scale=Math.min(1,1200/Math.max(im.width,im.height)),w=Math.round(im.width*scale),h=Math.round(im.height*scale),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);imageData=c.toDataURL("image/jpeg",.78);$("preview").replaceChildren(Object.assign(new Image(),{src:imageData}));msg("formMsg","Rasm tayyor")}catch(e){msg("formMsg","Rasmni o‘qib bo‘lmadi")}};
+function fill(p){editing=p.id;imageData=p.img||"";$("formTitle").textContent="Akkauntni tahrirlash #"+p.id;["name_uz","name_ru","desc_uz","desc_ru","price","group","level","skins","emoji"].forEach(k=>$(k).value=p[k]??"");$("sold").value=String(!!p.sold);$("image").value="";$("preview").replaceChildren();if(imageData){const im=new Image();im.src=imageData;$("preview").append(im)}else $("preview").textContent="Rasm tanlanmagan";$("save").textContent="O‘zgarishlarni saqlash";window.scrollTo({top:0,behavior:"smooth"})}
+async function save(){const p={id:editing||Math.max(0,...products.map(x=>Number(x.id)||0))+1,emoji:$("emoji").value.trim()||"🎮",group:$("group").value,price:Number($("price").value)||0,level:Number($("level").value)||0,skins:Number($("skins").value)||0,sold:$("sold").value==="true",img:imageData,name_uz:$("name_uz").value.trim(),name_ru:$("name_ru").value.trim(),desc_uz:$("desc_uz").value.trim(),desc_ru:$("desc_ru").value.trim()};
+if(!p.name_uz&&!p.name_ru){msg("formMsg","Kamida bitta nom kiriting.");return}if(p.price<0){msg("formMsg","Narx manfiy bo‘lishi mumkin emas.");return}
+const next=editing?products.map(x=>x.id===editing?p:x):[...products,p];$("save").disabled=true;msg("formMsg","Saqlanmoqda...");
+try{const d=await api("/api/products",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({products:next})});products=d.products||next;render();clearForm();msg("formMsg","Saqlandi!")}catch(e){msg("formMsg",e.message)}finally{$("save").disabled=false}}
+$("save").onclick=save;
+async function remove(id){if(!confirm("Bu akkauntni o‘chirishni tasdiqlaysizmi?"))return;try{const next=products.filter(p=>p.id!==id),d=await api("/api/products",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({products:next})});products=d.products||next;render()}catch(e){alert(e.message)}}
+async function load(){try{const d=await api("/api/products");products=d.products||[];render()}catch(e){if(/Qayta kiring|401/.test(e.message))loggedOut();else msg("list",e.message)}}
+$("reload").onclick=load;
+function render(){const root=$("list");root.replaceChildren();if(!products.length){root.textContent="Hozircha akkaunt yo‘q.";return}products.forEach(p=>{const row=document.createElement("div");row.className="item";const th=document.createElement("div");th.className="thumb";if(p.img){const im=new Image();im.src=p.img;th.append(im)}else th.textContent=p.emoji||"🎮";const info=document.createElement("div"),b=document.createElement("b");b.textContent=p.name_uz||p.name_ru;const small=document.createElement("div");small.className="muted";small.textContent=`${Number(p.price).toLocaleString("ru-RU")} so‘m · LVL ${p.level} · ${p.skins} skin · ${p.group} · ${p.sold?"Sotilgan":"Sotuvda"}`;info.append(b,small);const acts=document.createElement("div");acts.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.textContent="Tahrirlash";edit.onclick=()=>fill(p);const del=document.createElement("button");del.className="danger";del.textContent="O‘chirish";del.onclick=()=>remove(p.id);acts.append(edit,del);row.append(th,info,acts);root.append(row)})}
+if(token)showApp();
+</script></body></html>
