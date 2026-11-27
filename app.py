@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fayzik FF Shop: sahifani beradi va akkauntlar ro'yxatini products.json da saqlaydi."""
+"""Fayzik FF Shop: sahifani beradi, akkauntlarni Supabase'da saqlaydi (v2)."""
 import os, json, hmac, hashlib, time, threading
 import urllib.request, urllib.error
+from urllib.parse import parse_qsl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -14,12 +15,35 @@ TOKEN_TTL = 12 * 3600
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "").strip()
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+if SUPABASE_URL.endswith("/rest/v1"):
+    SUPABASE_URL = SUPABASE_URL[:-8]
 SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
 USE_DB = bool(SUPABASE_URL and SUPABASE_KEY)
+# Supabase yo'q paytda faylga yozishga FAQAT shu yoqilsa ruxsat (Render'da fayl o'chib ketadi!)
+ALLOW_FILE = os.environ.get("ALLOW_FILE_STORAGE", "") == "1"
+LOGO_NAMES = ("logo.png", "logo.jpg", "logo.jpeg", "logo.webp", "logo.svg")
+LOGO_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+              "webp": "image/webp", "svg": "image/svg+xml"}
+
+_hits = {}
+
+
+def too_many(key, limit, window):
+    """Oddiy tezlik cheklovi: window soniyada limit martadan ko'p bo'lmasin."""
+    now = time.time()
+    with LOCK:
+        arr = [t for t in _hits.get(key, []) if now - t < window]
+        if len(arr) >= limit:
+            _hits[key] = arr
+            return True
+        arr.append(now)
+        _hits[key] = arr
+        if len(_hits) > 5000:
+            _hits.clear()
+    return False
 
 
 def sb(method, path, body=None, prefer=None):
-    """Supabase REST (PostgREST) so'rovi. Faqat serverda, service_role kaliti bilan."""
     headers = {"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY,
                "Content-Type": "application/json"}
     if prefer:
@@ -32,9 +56,11 @@ def sb(method, path, body=None, prefer=None):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "ignore")[:300]
+        if exc.code in (401, 403):
+            raise RuntimeError("Supabase kaliti noto'g'ri (service_role kerak): " + detail) from exc
         raise RuntimeError(f"Supabase xato {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise RuntimeError("Supabase bilan aloqa yo'q") from exc
+        raise RuntimeError("Supabase bilan aloqa yo'q (loyiha pauzada bo'lishi mumkin)") from exc
 
 
 def to_row(p):
@@ -50,47 +76,41 @@ def from_row(r):
 
 
 def verify_telegram_init_data(init_data):
-    """Validate Telegram Mini App initData before trusting its user details."""
     if not init_data or not BOT_TOKEN:
         return None
     try:
-        from urllib.parse import parse_qsl
         fields = dict(parse_qsl(init_data, keep_blank_values=True))
-        received_hash = fields.pop("hash", "")
-        if not received_hash:
+        received = fields.pop("hash", "")
+        if not received:
             return None
-        check_string = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
-        secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-        calculated = hmac.new(secret_key, check_string.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(calculated, received_hash):
+        check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+        key = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(key, check.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calc, received):
             return None
         auth_date = int(fields.get("auth_date", "0"))
         if auth_date <= 0 or time.time() - auth_date > 86400:
             return None
         user = json.loads(fields.get("user", "{}"))
         return user if isinstance(user, dict) else None
-    except (ValueError, TypeError, json.JSONDecodeError):
+    except (ValueError, TypeError):
         return None
 
 
 def telegram_send_message(text):
     if not BOT_TOKEN or not ADMIN_CHAT_ID:
-        raise RuntimeError("Render Environment'da BOT_TOKEN va ADMIN_CHAT_ID sozlanmagan.")
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    payload = json.dumps({
-        "chat_id": ADMIN_CHAT_ID,
-        "text": text,
-        "disable_web_page_preview": True
-    }).encode()
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        raise RuntimeError("BOT_TOKEN va ADMIN_CHAT_ID sozlanmagan.")
+    payload = json.dumps({"chat_id": ADMIN_CHAT_ID, "text": text, "disable_web_page_preview": True}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", data=payload,
+                                 headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
             result = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise RuntimeError("Telegram'ga xabar yuborilmadi. Bot tokeni va chat ID ni tekshiring.") from exc
     if not result.get("ok"):
-        raise RuntimeError("Telegram API xabarni qabul qilmadi. Bot admin chatda /start qilinganini tekshiring.")
-    return result
+        raise RuntimeError("Telegram xabarni qabul qilmadi. Botda /start bosilganini tekshiring.")
+
 
 DEFAULTS = [
     {"id": 1, "emoji": "🎮", "group": "cheap", "price": 150000, "level": 72, "skins": 12, "sold": False, "img": "",
@@ -127,17 +147,24 @@ def txt(v, n):
 
 
 def clean(items):
-    out, used = [], set()
-    for it in items[:200]:
-        if not isinstance(it, dict):
-            continue
+    """Ma'lumotni tozalaydi. Mavjud ID lar o'zgarmaydi, yangilariga bo'sh ID beriladi."""
+    items = [it for it in items[:200] if isinstance(it, dict)]
+    used = set()
+    for it in items:
+        pid = num(it.get("id"), 0, 10**9)
+        if pid and pid not in used:
+            used.add(pid)
+        else:
+            it["id"] = 0
+    nxt = max(used | {0}) + 1
+    out = []
+    for it in items:
+        pid = it["id"] or nxt
+        if not it["id"]:
+            nxt += 1
         img = txt(it.get("img"), 500)
         if img and not img.startswith("https://"):
             img = ""
-        pid = num(it.get("id"), 0, 10**9)
-        if pid == 0 or pid in used:
-            pid = max(used | {0}) + 1
-        used.add(pid)
         name_uz, name_ru = txt(it.get("name_uz"), 120), txt(it.get("name_ru"), 120)
         if not (name_uz or name_ru):
             continue
@@ -175,6 +202,8 @@ def save(items):
             else:
                 sb("DELETE", "products?id=gte.0", prefer="return=minimal")
         return
+    if not ALLOW_FILE:
+        raise RuntimeError("Baza ulanmagan! Render Environment'da SUPABASE_URL va SUPABASE_SERVICE_KEY ni tekshiring. O'zgarish SAQLANMADI.")
     with LOCK:
         os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
         tmp = DATA_FILE + ".tmp"
@@ -184,7 +213,6 @@ def save(items):
 
 
 def save_order(name, username, customer_id, lines, total):
-    """Buyurtmani bazaga yozadi. Xato bo'lsa ham buyurtma Telegram'ga baribir yuboriladi."""
     if not USE_DB:
         return
     try:
@@ -213,39 +241,79 @@ def check_token(tok):
         return False
 
 
+def find_logo():
+    for n in LOGO_NAMES:
+        p = os.path.join(BASE, n)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+LOGO_OLD = '<div class="logo" id="logo">FF</div>'
+LOGO_NEW = ('<div class="logo" id="logo" style="background:none;box-shadow:0 0 25px #ff722d55;overflow:hidden">'
+            '<img src="/logo" alt="FAYZIK FF" style="width:100%;height:100%;object-fit:cover" '
+            'onerror="this.remove()"></div>')
+
+
+def render_index():
+    with open(os.path.join(BASE, "index.html"), "rb") as f:
+        html = f.read()
+    if find_logo():
+        html = html.replace(LOGO_OLD.encode(), LOGO_NEW.encode())
+    return html
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype="application/json; charset=utf-8"):
+    def ip(self):
+        fwd = self.headers.get("X-Forwarded-For", "")
+        return (fwd.split(",")[0].strip() if fwd else self.client_address[0]) or "?"
+
+    def send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
     def body(self):
-        n = min(int(self.headers.get("Content-Length") or 0), 1_000_000)
         try:
+            n = min(int(self.headers.get("Content-Length") or 0), 1_000_000)
             return json.loads(self.rfile.read(n) or b"{}")
-        except ValueError:
+        except (ValueError, TypeError):
             return {}
 
     def do_GET(self):
         p = self.path.split("?")[0].split("#")[0]
         if p in ("/", "/index.html"):
-            with open(os.path.join(BASE, "index.html"), "rb") as f:
-                return self.send(200, f.read(), "text/html; charset=utf-8")
+            return self.send(200, render_index(), "text/html; charset=utf-8")
+        if p == "/logo":
+            lp = find_logo()
+            if not lp:
+                return self.send(404, {"error": "logo yo'q"})
+            with open(lp, "rb") as f:
+                return self.send(200, f.read(), LOGO_TYPES.get(lp.rsplit(".", 1)[-1], "image/png"),
+                                 cache="public, max-age=3600")
         if p == "/api/products":
             try:
                 return self.send(200, {"products": load()})
             except RuntimeError as exc:
                 return self.send(502, {"error": str(exc)})
         if p == "/healthz":
+            # UptimeRobot shu manzilni chaqirsa, Render ham, Supabase ham uxlamaydi
+            if USE_DB:
+                try:
+                    sb("GET", "products?select=id&limit=1")
+                except RuntimeError as exc:
+                    return self.send(503, str(exc).encode(), "text/plain; charset=utf-8")
             return self.send(200, b"ok", "text/plain")
         self.send(404, {"error": "not found"})
 
@@ -259,20 +327,22 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {"error": "not found"})
         if not PASSWORD:
             return self.send(503, {"error": "ADMIN_PASSWORD o‘rnatilmagan (Render → Environment)"})
+        if too_many("login:" + self.ip(), 8, 600):
+            return self.send(429, {"error": "Juda ko‘p urinish. 10 daqiqadan keyin qayta urinib ko‘ring."})
         given = str(self.body().get("password", ""))
         if hmac.compare_digest(given.encode(), PASSWORD.encode()):
             return self.send(200, {"token": make_token()})
-        time.sleep(1)
         self.send(401, {"error": "Parol noto‘g‘ri"})
 
     def create_order(self):
         if not BOT_TOKEN or not ADMIN_CHAT_ID:
-            return self.send(503, {"error": "Buyurtma bot sozlanmagan. Render Environment'da BOT_TOKEN va ADMIN_CHAT_ID kerak."})
+            return self.send(503, {"error": "Buyurtma boti sozlanmagan."})
+        if too_many("order:" + self.ip(), 5, 600):
+            return self.send(429, {"error": "Juda ko‘p buyurtma. Birozdan keyin urinib ko‘ring."})
         data = self.body()
         raw_items = data.get("items")
         if not isinstance(raw_items, list) or not raw_items or len(raw_items) > 30:
             return self.send(400, {"error": "Savat bo‘sh yoki buyurtma ma’lumoti noto‘g‘ri."})
-
         try:
             catalog = load()
         except RuntimeError as exc:
@@ -282,45 +352,32 @@ class H(BaseHTTPRequestHandler):
         for entry in raw_items:
             if not isinstance(entry, dict):
                 continue
-            pid = num(entry.get("id"), 0, 10**9)
+            product = products.get(num(entry.get("id"), 0, 10**9))
             qty = num(entry.get("qty"), 0, 20)
-            product = products.get(pid)
             if not product or product.get("sold") or qty < 1:
                 return self.send(400, {"error": "Savatdagi mahsulot sotilgan yoki mavjud emas. Sahifani yangilang."})
-            price = num(product.get("price"))
-            subtotal = price * qty
+            subtotal = num(product.get("price")) * qty
             total += subtotal
             title = txt(product.get("name_uz") or product.get("name_ru"), 120)
             lines.append(f"• {title} × {qty} — {subtotal:,} so‘m".replace(",", " "))
-
         if not lines:
             return self.send(400, {"error": "Buyurtmada mahsulot topilmadi."})
-
         name = txt(data.get("name"), 80) or "Ko‘rsatilmagan"
         username = txt(data.get("username"), 80)
         if username and not username.startswith("@"):
             username = "@" + username
+        customer_id = ""
         tg_user = verify_telegram_init_data(txt(data.get("initData"), 5000))
         if tg_user:
-            first = txt(tg_user.get("first_name"), 80)
-            last = txt(tg_user.get("last_name"), 80)
-            full = (first + " " + last).strip()
-            if full:
-                name = full
+            full = (txt(tg_user.get("first_name"), 80) + " " + txt(tg_user.get("last_name"), 80)).strip()
+            name = full or name
             if tg_user.get("username"):
                 username = "@" + txt(tg_user.get("username"), 80)
             customer_id = str(tg_user.get("id", ""))
-        else:
-            customer_id = ""
-
-        message = (
-            "🛒 YANGI BUYURTMA — FAYZIK FF SHOP\n\n"
-            + "\n".join(lines)
-            + f"\n\n💰 JAMI: {total:,} so‘m".replace(",", " ")
-            + f"\n👤 Xaridor: {name}"
-            + f"\n📨 Username: {username or 'Ko‘rsatilmagan'}"
-            + (f"\n🆔 Telegram ID: {customer_id}" if customer_id else "")
-        )
+        message = ("🛒 YANGI BUYURTMA — FAYZIK FF SHOP\n\n" + "\n".join(lines)
+                   + f"\n\n💰 JAMI: {total:,} so‘m".replace(",", " ")
+                   + f"\n👤 Xaridor: {name}\n📨 Username: {username or 'Ko‘rsatilmagan'}"
+                   + (f"\n🆔 Telegram ID: {customer_id}" if customer_id else ""))
         save_order(name, username, customer_id, lines, total)
         try:
             telegram_send_message(message)
@@ -340,6 +397,8 @@ class H(BaseHTTPRequestHandler):
         items = clean(items)
         try:
             save(items)
+            if USE_DB:  # haqiqatan yozilganini bazadan qayta o'qib tekshiramiz
+                items = load()
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
         self.send(200, {"products": items})
@@ -350,11 +409,12 @@ if __name__ == "__main__":
     if USE_DB:
         try:
             if not sb("GET", "products?select=id&limit=1"):
-                save(clean(DEFAULTS))  # birinchi ishga tushishda namunaviy akkauntlar
+                save(clean(DEFAULTS))
         except RuntimeError as exc:
             print("DIQQAT: Supabase'ga ulanib bo'lmadi:", exc)
     else:
-        print("DIQQAT: SUPABASE_URL/SUPABASE_SERVICE_KEY yo'q, products.json ishlatiladi (Render'da o'chib ketadi).")
+        print("DIQQAT: SUPABASE_URL/SUPABASE_SERVICE_KEY yo'q. Admin o'zgarishlari SAQLANMAYDI.")
     if not PASSWORD:
         print("DIQQAT: ADMIN_PASSWORD o'rnatilmagan, admin panel ishlamaydi.")
+    print("Logo:", find_logo() or "topilmadi (repoga logo.png qo'shing)")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
