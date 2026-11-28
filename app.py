@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fayzik FF Shop: sahifani beradi, akkauntlarni Supabase'da saqlaydi (v2)."""
-import os, json, hmac, hashlib, time, threading
+import os, re, json, hmac, hashlib, time, threading, base64, secrets
 import urllib.request, urllib.error
 from urllib.parse import parse_qsl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +26,9 @@ LOGO_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
               "webp": "image/webp", "svg": "image/svg+xml"}
 
 _hits = {}
+STORAGE_BUCKET = os.environ.get("STORAGE_BUCKET", "images")
+IMG_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+MAX_IMGS = 20
 
 
 def too_many(key, limit, window):
@@ -162,9 +165,13 @@ def clean(items):
         pid = it["id"] or nxt
         if not it["id"]:
             nxt += 1
-        img = txt(it.get("img"), 1_500_000)
-        if img and not (img.startswith("https://") or img.startswith("data:image/jpeg;base64,") or img.startswith("data:image/png;base64,") or img.startswith("data:image/webp;base64,")):
-            img = ""
+        parts = []
+        for u in re.split(r"\s+|,(?=https://)", txt(it.get("img"), 2_000_000)):
+            ok_url = u.startswith("https://") and len(u) <= 600
+            ok_data = len(u) <= 1_500_000 and re.match(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$", u)
+            if (ok_url or ok_data) and u not in parts:
+                parts.append(u)
+        img = " ".join(parts[:MAX_IMGS])
         name_uz, name_ru = txt(it.get("name_uz"), 120), txt(it.get("name_ru"), 120)
         if not (name_uz or name_ru):
             continue
@@ -220,6 +227,21 @@ def save_order(name, username, customer_id, lines, total):
                               "items": lines, "total": total}, prefer="return=minimal")
     except RuntimeError as exc:
         print("Buyurtmani saqlab bo'lmadi:", exc)
+
+
+def storage_upload(raw, ctype):
+    """Rasmni Supabase Storage'ga yuklaydi va ochiq havolasini qaytaradi."""
+    name = f"{int(time.time() * 1000)}-{secrets.token_hex(4)}.{IMG_EXT[ctype]}"
+    req = urllib.request.Request(
+        f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{name}", data=raw, method="POST",
+        headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": ctype})
+    try:
+        urllib.request.urlopen(req, timeout=30).read()
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Rasm saqlanmadi ({exc.code}). Supabase Storage'da '{STORAGE_BUCKET}' (Public) bucket borligini tekshiring.") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise RuntimeError("Supabase Storage bilan aloqa yo'q") from exc
+    return f"{SUPABASE_URL}/storage/v1/object/public/{STORAGE_BUCKET}/{name}"
 
 
 def sign(exp):
@@ -284,6 +306,58 @@ class H(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def is_admin(self):
+        auth = self.headers.get("Authorization", "")
+        return check_token(auth[7:] if auth.startswith("Bearer ") else "")
+
+    def upload(self):
+        if not self.is_admin():
+            return self.send(401, {"error": "Qayta kiring"})
+        if not USE_DB:
+            return self.send(503, {"error": "Supabase ulanmagan, rasm yuklab bo'lmaydi."})
+        if too_many("upload:" + self.ip(), 80, 600):
+            return self.send(429, {"error": "Juda ko'p yuklash. Birozdan keyin urinib ko'ring."})
+        m = re.match(r"data:(image/(?:jpeg|png|webp));base64,(.+)$", str(self.body().get("data", "")), re.S)
+        if not m:
+            return self.send(400, {"error": "Rasm formati noto'g'ri (JPG, PNG yoki WebP)."})
+        try:
+            raw = base64.b64decode(m.group(2), validate=True)
+        except ValueError:
+            return self.send(400, {"error": "Rasm buzilgan."})
+        if not raw or len(raw) > 4_000_000:
+            return self.send(400, {"error": "Rasm 4 MB dan katta."})
+        try:
+            return self.send(200, {"url": storage_upload(raw, m.group(1))})
+        except RuntimeError as exc:
+            return self.send(502, {"error": str(exc)})
+
+    def proof_add(self):
+        if not self.is_admin():
+            return self.send(401, {"error": "Qayta kiring"})
+        url = txt(self.body().get("url"), 600)
+        if not USE_DB or not url.startswith("https://"):
+            return self.send(400, {"error": "Havola noto'g'ri yoki baza ulanmagan."})
+        try:
+            sb("POST", "proofs", {"url": url}, prefer="return=minimal")
+        except RuntimeError as exc:
+            return self.send(502, {"error": str(exc) + " (Supabase'da 'proofs' jadvali ochilganini tekshiring.)"})
+        return self.send(200, {"ok": True})
+
+    def do_DELETE(self):
+        path, _, query = self.path.partition("?")
+        if path != "/api/proofs":
+            return self.send(404, {"error": "not found"})
+        if not self.is_admin():
+            return self.send(401, {"error": "Qayta kiring"})
+        pid = num(dict(parse_qsl(query)).get("id"), 0, 10**12)
+        if not USE_DB or not pid:
+            return self.send(400, {"error": "noto'g'ri so'rov"})
+        try:
+            sb("DELETE", f"proofs?id=eq.{pid}", prefer="return=minimal")
+        except RuntimeError as exc:
+            return self.send(502, {"error": str(exc)})
+        return self.send(200, {"ok": True})
+
     def body(self):
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 8_000_000)
@@ -313,6 +387,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"products": load()})
             except RuntimeError as exc:
                 return self.send(502, {"error": str(exc)})
+        if p == "/api/proofs":
+            try:
+                rows = sb("GET", "proofs?select=id,url&order=id.desc") if USE_DB else []
+            except RuntimeError:
+                rows = []  # jadval hali ochilmagan bo'lsa ham sayt buzilmasin
+            return self.send(200, {"proofs": rows or []})
         if p == "/healthz":
             # UptimeRobot shu manzilni chaqirsa, Render ham, Supabase ham uxlamaydi
             if USE_DB:
@@ -329,6 +409,10 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/api/order":
             return self.create_order()
+        if path == "/api/upload":
+            return self.upload()
+        if path == "/api/proofs":
+            return self.proof_add()
         if path != "/api/login":
             return self.send(404, {"error": "not found"})
         if not PASSWORD:
