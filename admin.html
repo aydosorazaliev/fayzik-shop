@@ -1,75 +1,177 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="uz">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090d18"><title>FAYZIK SHOP — Admin</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Fayzik Admin</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0b0e;--panel:#17171c;--line:#5d3b17;--gold:#ffb23f;--muted:#aaa}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#291807 0,transparent 32%),var(--bg);color:#fff;font:15px system-ui,Arial}
-.wrap{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:22px}
-h1{font-size:24px;margin:0}.brand{color:var(--gold)}.sub{color:var(--muted);font-size:13px;margin-top:4px}
-.card{background:linear-gradient(145deg,#1a1a20,#111115);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 12px 35px #0005}
-button,.btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(110deg,#ffe0a0,#f39a25);color:#1b1004;font-weight:800;cursor:pointer}
-button.secondary{background:#29272a;color:#eee;border:1px solid #51402c}button.danger{background:#542323;color:#ffdede;border:1px solid #8a3939}
-input,textarea,select{width:100%;background:#0e0e12;color:#fff;border:1px solid #494044;border-radius:9px;padding:11px;font:inherit;outline:none}
-input:focus,textarea:focus,select:focus{border-color:var(--gold)}label{display:block;color:#d7c8b6;font-size:13px;margin:12px 0 6px}
-.login{max-width:420px;margin:10vh auto}.hidden{display:none!important}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wide{grid-column:1/-1}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.preview{width:100%;height:180px;border:1px dashed #765323;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#0d0d10;color:#aaa}
-.preview img{width:100%;height:100%;object-fit:contain}.list{display:grid;gap:10px;margin-top:16px}
-.item{display:grid;grid-template-columns:72px 1fr auto;gap:13px;align-items:center;background:#101014;border:1px solid #383039;border-radius:12px;padding:10px}
-.thumb{width:72px;height:72px;border-radius:9px;background:#252128;display:grid;place-items:center;overflow:hidden;font-size:28px}
-.thumb img{width:100%;height:100%;object-fit:cover}.muted{color:var(--muted);font-size:13px}.item b{display:block;margin-bottom:4px}
-.actions{display:flex;gap:7px;flex-wrap:wrap}.msg{margin:12px 0;color:#ffca76;min-height:20px}
-@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.item{grid-template-columns:58px 1fr}.thumb{width:58px;height:58px}.item .actions{grid-column:1/-1}.top{align-items:flex-start}}
-</style></head>
-<body><div class="wrap">
-<section id="login" class="card login"><h1><span class="brand">FAYZIK</span> SHOP ADMIN</h1><p class="sub">Admin paneliga kirish</p>
-<label>Admin paroli</label><input id="password" type="password" autocomplete="current-password" placeholder="Parolni kiriting">
-<div class="row" style="margin-top:15px"><button id="loginBtn">Kirish</button><a class="muted" href="/">Do‘konga qaytish</a></div><div id="loginMsg" class="msg"></div></section>
+:root{--bg:#0d0d10;--card:#19191e;--line:#2a2a30;--txt:#fffaf2;--mut:#a9a5a0;--or1:#ffe09a;--or2:#f49a19;--ok:#3ed17f;--bad:#ff5252}
+*{box-sizing:border-box;margin:0}
+body{font:500 15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--txt);padding:14px 14px 80px}
+.w{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer}
+.b{background:linear-gradient(115deg,#ffe8b4,#ffbd55 40%,#e98720);color:#1d1006;border:0;border-radius:10px;padding:10px 16px;font-weight:800}
+.b.g{background:none;border:1px solid #6f491d;color:var(--or1)}
+.b.r{background:none;border:1px solid var(--bad);color:var(--bad)}
+.b:disabled{opacity:.5}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;margin-right:auto}
+.tabs{display:flex;gap:6px}
+.tabs button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-weight:700}
+.tabs .on{border-color:var(--or2);color:var(--or1)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;gap:10px;align-items:center}
+.row .t{flex:1;min-width:0}
+.th{width:64px;height:52px;border-radius:8px;background:#26262c;object-fit:cover;display:grid;place-items:center;font-size:26px;flex:none}
+.sm{color:var(--mut);font-size:13px}
+.tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--bad);color:#fff;margin-left:6px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select,textarea{width:100%;background:#0a0a0c;border:1px solid var(--line);border-radius:9px;padding:9px 10px;color:var(--txt);font:inherit}
+textarea{min-height:110px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.im{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#26262c}
+.im img{width:100%;height:100%;object-fit:cover}
+.im button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff}
+.add{display:grid;place-items:center;aspect-ratio:1;border:2px dashed #6f491d;border-radius:10px;color:var(--or1);font-weight:700;text-align:center;font-size:13px;cursor:pointer}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;border:1px solid var(--line);border-radius:10px;padding:10px 18px;display:none;z-index:9;max-width:92%}
+#msg.err{border-color:var(--bad)}#msg.ok{border-color:var(--ok)}
+#login{max-width:340px;margin:12vh auto;display:flex;flex-direction:column;gap:10px}
+.hide{display:none!important}
+@media(max-width:560px){.g3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h1>Fayzik Admin</h1>
+  <input id="pw" type="password" placeholder="Parol" autocomplete="current-password">
+  <button class="b" id="in">Kirish</button>
+</div>
 
-<main id="app" class="hidden">
-<header class="top"><div><h1><span class="brand">FAYZIK</span> SHOP — Admin</h1><div class="sub">Akkauntlarni boshqarish · Rasmlar · Narxlar · Tavsiflar</div></div>
-<div class="row"><a href="/" style="color:#ffd08a">Do‘konni ko‘rish</a><button class="secondary" id="logout">Chiqish</button></div></header>
-<section class="card"><div class="row" style="justify-content:space-between"><h2 id="formTitle" style="margin:0">Yangi akkaunt qo‘shish</h2><button class="secondary" id="reset">Tozalash</button></div>
-<div class="grid">
-<div><label>Akkaunt nomi (UZ)</label><input id="name_uz" maxlength="120" placeholder="Masalan: 50 ta skinli akkaunt"></div>
-<div><label>Akkaunt nomi (RU)</label><input id="name_ru" maxlength="120" placeholder="Название аккаунта"></div>
-<div class="wide"><label>Tavsif (UZ)</label><textarea id="desc_uz" rows="2" maxlength="1000" placeholder="Akkaunt haqida batafsil..."></textarea></div>
-<div class="wide"><label>Tavsif (RU)</label><textarea id="desc_ru" rows="2" maxlength="1000" placeholder="Описание аккаунта..."></textarea></div>
-<div><label>Narxi (so‘m)</label><input id="price" type="number" min="0" step="1000" value="150000"></div>
-<div><label>Kategoriya</label><select id="group"><option value="cheap">Arzon</option><option value="mid">O‘rta</option><option value="premium">Premium</option></select></div>
-<div><label>Daraja (LVL)</label><input id="level" type="number" min="0" max="999" value="1"></div>
-<div><label>Skin soni</label><input id="skins" type="number" min="0" max="9999" value="0"></div>
-<div><label>Emoji</label><input id="emoji" maxlength="8" value="🎮"></div>
-<div><label>Sotuv holati</label><select id="sold"><option value="false">Sotuvda</option><option value="true">Sotilgan</option></select></div>
-<div class="wide"><label>Akkaunt rasmi (JPG, PNG yoki WEBP)</label><input id="image" type="file" accept="image/jpeg,image/png,image/webp"><div class="sub">Rasm avtomatik kichraytiriladi. Tavsiya: 1 ta akkaunt uchun 1 ta rasm.</div></div>
-<div class="wide preview" id="preview">Rasm tanlanmagan</div>
-<div class="wide row"><button id="save">Akkauntni saqlash</button><span id="formMsg" class="msg"></span></div>
-</div></section>
-<section style="margin-top:22px"><div class="row" style="justify-content:space-between"><h2>Akkauntlar ro‘yxati</h2><button class="secondary" id="reload">Yangilash</button></div><div id="list" class="list"></div></section>
-</main></div>
+<div class="w hide" id="app">
+  <div class="top"><h1>Fayzik Admin</h1>
+    <div class="tabs"><button id="t1" class="on">Akkauntlar</button><button id="t2">Isbot</button></div>
+    <a href="/" class="sm" style="color:var(--or1)">Saytga</a>
+    <button class="b g" id="out">Chiqish</button></div>
+  <section id="p1" class="w"></section>
+  <section id="p2" class="w hide"></section>
+</div>
+<div id="msg" role="status"></div>
+<input type="file" id="file" accept="image/*" multiple class="hide">
+
 <script>
-const $=id=>document.getElementById(id);let token=sessionStorage.getItem("fz_admin_token")||"",products=[],editing=null,imageData="";
-const msg=(id,s)=>$(id).textContent=s;
-async function api(url,opts={}){opts.headers={...(opts.headers||{}),...(token?{Authorization:"Bearer "+token}:{})};const r=await fetch(url,opts);let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Error(d.error||"Server xatosi");return d}
-function showApp(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");load()}
-function loggedOut(){token="";sessionStorage.removeItem("fz_admin_token");$("app").classList.add("hidden");$("login").classList.remove("hidden")}
-async function login(){msg("loginMsg","Tekshirilmoqda...");try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Parol noto‘g‘ri");token=d.token;sessionStorage.setItem("fz_admin_token",token);showApp()}catch(e){msg("loginMsg",e.message)}}
-$("loginBtn").onclick=login;$("password").onkeydown=e=>{if(e.key==="Enter")login()};$("logout").onclick=loggedOut;
-function clearForm(){editing=null;imageData="";$("formTitle").textContent="Yangi akkaunt qo‘shish";["name_uz","name_ru","desc_uz","desc_ru"].forEach(k=>$(k).value="");$("price").value=150000;$("group").value="cheap";$("level").value=1;$("skins").value=0;$("emoji").value="🎮";$("sold").value="false";$("image").value="";$("preview").textContent="Rasm tanlanmagan";$("save").textContent="Akkauntni saqlash";msg("formMsg","")}
-$("reset").onclick=clearForm;
-$("image").onchange=async()=>{const f=$("image").files[0];if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)){msg("formMsg","Faqat JPG, PNG yoki WEBP rasm yuklang.");return}
-try{const url=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=reject;rd.readAsDataURL(f)});const im=new Image();im.src=url;await im.decode();const scale=Math.min(1,1200/Math.max(im.width,im.height)),w=Math.round(im.width*scale),h=Math.round(im.height*scale),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);imageData=c.toDataURL("image/jpeg",.78);$("preview").replaceChildren(Object.assign(new Image(),{src:imageData}));msg("formMsg","Rasm tayyor")}catch(e){msg("formMsg","Rasmni o‘qib bo‘lmadi")}};
-function fill(p){editing=p.id;imageData=p.img||"";$("formTitle").textContent="Akkauntni tahrirlash #"+p.id;["name_uz","name_ru","desc_uz","desc_ru","price","group","level","skins","emoji"].forEach(k=>$(k).value=p[k]??"");$("sold").value=String(!!p.sold);$("image").value="";$("preview").replaceChildren();if(imageData){const im=new Image();im.src=imageData;$("preview").append(im)}else $("preview").textContent="Rasm tanlanmagan";$("save").textContent="O‘zgarishlarni saqlash";window.scrollTo({top:0,behavior:"smooth"})}
-async function save(){const p={id:editing||Math.max(0,...products.map(x=>Number(x.id)||0))+1,emoji:$("emoji").value.trim()||"🎮",group:$("group").value,price:Number($("price").value)||0,level:Number($("level").value)||0,skins:Number($("skins").value)||0,sold:$("sold").value==="true",img:imageData,name_uz:$("name_uz").value.trim(),name_ru:$("name_ru").value.trim(),desc_uz:$("desc_uz").value.trim(),desc_ru:$("desc_ru").value.trim()};
-if(!p.name_uz&&!p.name_ru){msg("formMsg","Kamida bitta nom kiriting.");return}if(p.price<0){msg("formMsg","Narx manfiy bo‘lishi mumkin emas.");return}
-const next=editing?products.map(x=>x.id===editing?p:x):[...products,p];$("save").disabled=true;msg("formMsg","Saqlanmoqda...");
-try{const d=await api("/api/products",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({products:next})});products=d.products||next;render();clearForm();msg("formMsg","Saqlandi!")}catch(e){msg("formMsg",e.message)}finally{$("save").disabled=false}}
-$("save").onclick=save;
-async function remove(id){if(!confirm("Bu akkauntni o‘chirishni tasdiqlaysizmi?"))return;try{const next=products.filter(p=>p.id!==id),d=await api("/api/products",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({products:next})});products=d.products||next;render()}catch(e){alert(e.message)}}
-async function load(){try{const d=await api("/api/products");products=d.products||[];render()}catch(e){if(/Qayta kiring|401/.test(e.message))loggedOut();else msg("list",e.message)}}
-$("reload").onclick=load;
-function render(){const root=$("list");root.replaceChildren();if(!products.length){root.textContent="Hozircha akkaunt yo‘q.";return}products.forEach(p=>{const row=document.createElement("div");row.className="item";const th=document.createElement("div");th.className="thumb";if(p.img){const im=new Image();im.src=p.img;th.append(im)}else th.textContent=p.emoji||"🎮";const info=document.createElement("div"),b=document.createElement("b");b.textContent=p.name_uz||p.name_ru;const small=document.createElement("div");small.className="muted";small.textContent=`${Number(p.price).toLocaleString("ru-RU")} so‘m · LVL ${p.level} · ${p.skins} skin · ${p.group} · ${p.sold?"Sotilgan":"Sotuvda"}`;info.append(b,small);const acts=document.createElement("div");acts.className="actions";const edit=document.createElement("button");edit.className="secondary";edit.textContent="Tahrirlash";edit.onclick=()=>fill(p);const del=document.createElement("button");del.className="danger";del.textContent="O‘chirish";del.onclick=()=>remove(p.id);acts.append(edit,del);row.append(th,info,acts);root.append(row)})}
-if(token)showApp();
-</script></body></html>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n).toLocaleString("ru-RU").replace(/\u00a0/g," ")+" so'm";
+let token="",items=[],proofs=[],ed=null,pick=null;
+try{token=sessionStorage.getItem("fz_t")||""}catch(e){}
+
+function say(t,ok){const m=$("msg");m.textContent=t;m.className=ok?"ok":"err";m.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>m.style.display="none",ok?2200:5000)}
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})}});
+  let d={};try{d=await r.json()}catch(e){}
+  if(r.status===401&&token){logout();throw new Error("Qayta kiring")}
+  if(!r.ok)throw new Error(d.error||"Xato "+r.status);
+  return d;
+}
+function logout(){token="";try{sessionStorage.removeItem("fz_t")}catch(e){}$("app").classList.add("hide");$("login").classList.remove("hide")}
+async function login(){
+  try{const d=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});
+    token=d.token;try{sessionStorage.setItem("fz_t",token)}catch(e){}$("pw").value="";start()}
+  catch(e){say(e.message)}
+}
+async function start(){
+  $("login").classList.add("hide");$("app").classList.remove("hide");
+  try{items=(await api("/api/products")).products||[];proofs=(await api("/api/proofs")).proofs||[]}catch(e){say(e.message)}
+  drawList();drawProofs();
+}
+
+// rasmni kichraytirib yuklaydi (1280px, JPG) va havolasini qaytaradi
+async function shrink(f){
+  const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement("canvas");
+  c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext("2d").drawImage(b,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.82);
+}
+async function upload(files,limit,onOne){
+  let n=0;
+  for(const f of [...files].slice(0,limit)){
+    try{say("Yuklanmoqda "+(++n)+"/"+Math.min(files.length,limit)+"…",true);
+      const d=await api("/api/upload",{method:"POST",body:JSON.stringify({data:await shrink(f)})});await onOne(d.url)}
+    catch(e){say(e.message);return}
+  }
+  say("Tayyor",true);
+}
+$("file").onchange=e=>{const fn=pick;pick=null;if(fn&&e.target.files.length)fn([...e.target.files]);e.target.value=""};
+const choose=fn=>{pick=fn;$("file").click()};
+
+// ---------- Akkauntlar ----------
+const parse=s=>String(s||"").split(/\s+/).filter(Boolean);
+const thumb=p=>{const u=parse(p.img)[0];return u?`<img class="th" src="${esc(u)}" alt="">`:`<div class="th">${esc(p.emoji||"🎮")}</div>`};
+function drawList(){
+  const box=$("p1");
+  if(ed){drawEditor();return}
+  box.innerHTML=`<button class="b" id="new">+ Yangi akkaunt</button>`+
+    (items.map((p,i)=>`<div class="card row">${thumb(p)}<div class="t"><b>${esc(p.name_uz)}</b>${p.sold?'<span class="tag">SOTILGAN</span>':""}<div class="sm">${fmt(p.price)} · ${esc(p.group)} · rasm: ${parse(p.img).length}</div></div>
+    <button class="b g" data-e="${i}">Tahrir</button></div>`).join("")||'<p class="sm">Akkaunt yo\'q.</p>');
+  $("new").onclick=()=>{ed={i:-1,p:{id:0,emoji:"🎮",group:"cheap",price:0,level:0,skins:0,sold:false,name_uz:"",name_ru:"",desc_uz:"",desc_ru:"",img:""},imgs:[]};drawList()};
+  box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const p=items[+b.dataset.e];ed={i:+b.dataset.e,p:{...p},imgs:parse(p.img)};drawList()});
+}
+function drawEditor(){
+  const p=ed.p,box=$("p1"),f=(id,l,v,t="text")=>`<div><label>${l}</label><input id="${id}" type="${t}" value="${esc(v)}"></div>`;
+  box.innerHTML=`<div class="card w">
+    <b>${ed.i<0?"Yangi akkaunt":"Akkauntni tahrirlash"}</b>
+    <div class="g2">${f("e_nu","Nomi (UZ)",p.name_uz)}${f("e_nr","Nomi (RU)",p.name_ru)}</div>
+    <div class="g3">${f("e_pr","Narxi (so'm)",p.price,"number")}${f("e_lv","Daraja",p.level,"number")}${f("e_sk","Skin soni",p.skins,"number")}</div>
+    <div class="g3"><div><label>Guruh</label><select id="e_gr">${[["cheap","Arzon"],["mid","O'rta"],["premium","Premium"]].map(([v,l])=>`<option value="${v}"${p.group===v?" selected":""}>${l}</option>`).join("")}</select></div>
+      ${f("e_em","Emoji",p.emoji)}<div><label>Holati</label><select id="e_so"><option value="0">Sotuvda</option><option value="1"${p.sold?" selected":""}>Sotilgan</option></select></div></div>
+    <div><label>Tavsif (UZ) — to'liq yozing, qatorlar saqlanadi</label><textarea id="e_du">${esc(p.desc_uz)}</textarea></div>
+    <div><label>Tavsif (RU)</label><textarea id="e_dr">${esc(p.desc_ru)}</textarea></div>
+    <div><label>Rasmlar (${ed.imgs.length}/20), birinchisi asosiy</label><div class="imgs" id="ims"></div></div>
+    <div class="row"><button class="b" id="sv">Saqlash</button><button class="b g" id="cn">Bekor</button><span style="flex:1"></span>${ed.i>=0?'<button class="b r" id="dl">O\'chirish</button>':""}</div></div>`;
+  const ims=$("ims");
+  ed.imgs.forEach((u,i)=>{const d=document.createElement("div");d.className="im";d.innerHTML=`<img src="${esc(u)}" alt=""><button aria-label="O'chirish">✕</button>`;
+    d.querySelector("button").onclick=()=>{read();ed.imgs.splice(i,1);drawEditor()};ims.append(d)});
+  if(ed.imgs.length<20){const a=document.createElement("div");a.className="add";a.textContent="+ Rasm";
+    a.onclick=()=>choose(async fl=>{read();await upload(fl,20-ed.imgs.length,u=>{ed.imgs.push(u)});drawEditor()});ims.append(a)}
+  $("cn").onclick=()=>{ed=null;drawList()};
+  $("sv").onclick=save;
+  if($("dl"))$("dl").onclick=async()=>{if(!confirm("Akkaunt o'chirilsinmi?"))return;const list=items.filter((_,i)=>i!==ed.i);if(await put(list)){ed=null;drawList()}};
+}
+function read(){const g=id=>$(id).value,p=ed.p;
+  Object.assign(p,{name_uz:g("e_nu").trim(),name_ru:g("e_nr").trim(),price:+g("e_pr")||0,level:+g("e_lv")||0,skins:+g("e_sk")||0,group:g("e_gr"),emoji:g("e_em").trim()||"🎮",sold:g("e_so")==="1",desc_uz:g("e_du"),desc_ru:g("e_dr")})}
+async function put(list){
+  try{const d=await api("/api/products",{method:"PUT",body:JSON.stringify({products:list})});items=d.products||list;say("Saqlandi",true);return true}
+  catch(e){say(e.message);return false}
+}
+async function save(){
+  read();const p=ed.p;
+  if(!p.name_uz&&!p.name_ru){say("Nomini yozing");return}
+  p.img=ed.imgs.join(" ");
+  const list=ed.i<0?[...items,p]:items.map((x,i)=>i===ed.i?p:x);
+  $("sv").disabled=true;
+  if(await put(list)){ed=null;drawList()}else $("sv").disabled=false;
+}
+
+// ---------- Isbot ----------
+function drawProofs(){
+  const box=$("p2");
+  box.innerHTML=`<p class="sm">Sotilgan akkauntlar bo'yicha mijoz bilan yozishma skrinshotlari. Yuklashdan oldin mijozning ismi, username, telefon va karta raqamini yashiring.</p>
+  <div class="imgs" id="pi"></div>`;
+  const pi=$("pi");
+  proofs.forEach(x=>{const d=document.createElement("div");d.className="im";d.innerHTML=`<img src="${esc(x.url)}" alt=""><button aria-label="O'chirish">✕</button>`;
+    d.querySelector("button").onclick=async()=>{if(!confirm("Rasm o'chirilsinmi?"))return;
+      try{await api("/api/proofs?id="+x.id,{method:"DELETE"});proofs=proofs.filter(y=>y.id!==x.id);drawProofs()}catch(e){say(e.message)}};pi.append(d)});
+  const a=document.createElement("div");a.className="add";a.textContent="+ Isbot rasmi";
+  a.onclick=()=>choose(async fl=>{await upload(fl,10,async u=>{await api("/api/proofs",{method:"POST",body:JSON.stringify({url:u})})});
+    try{proofs=(await api("/api/proofs")).proofs||[]}catch(e){}drawProofs()});pi.append(a);
+}
+
+$("in").onclick=login;$("pw").onkeydown=e=>{if(e.key==="Enter")login()};$("out").onclick=logout;
+$("t1").onclick=()=>{$("p1").classList.remove("hide");$("p2").classList.add("hide");$("t1").className="on";$("t2").className=""};
+$("t2").onclick=()=>{$("p2").classList.remove("hide");$("p1").classList.add("hide");$("t2").className="on";$("t1").className=""};
+if(token)start();
+</script>
+</body>
+</html>
