@@ -88,11 +88,14 @@ async function start(){
   drawList();drawProofs();
 }
 
-// rasmni kichraytirib yuklaydi (1280px, JPG) va havolasini qaytaradi
+// rasmni yuklaydi: katta tomoni 2560px gacha (sifat saqlanadi), JPG 92%. Juda og'ir bo'lsa sifati biroz tushiriladi
 async function shrink(f){
-  const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement("canvas");
-  c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext("2d").drawImage(b,0,0,c.width,c.height);
-  return c.toDataURL("image/jpeg",.82);
+  const b=await createImageBitmap(f),k=Math.min(1,2560/Math.max(b.width,b.height)),c=document.createElement("canvas");
+  c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
+  const x=c.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(b,0,0,c.width,c.height);
+  let d=c.toDataURL("image/jpeg",.92);
+  if(d.length>5000000)d=c.toDataURL("image/jpeg",.82);
+  return d;
 }
 async function upload(files,limit,onOne){
   let n=0;
