@@ -14,6 +14,9 @@ GROUPS = {"cheap", "mid", "premium"}
 TOKEN_TTL = 12 * 3600
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_CHAT_ID = os.environ.get("ADMIN_CHAT_ID", "").strip()
+SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")   # xabardagi "Saytda ko'rish" tugmasi uchun
+NOTIFY_NEW = os.environ.get("NOTIFY_NEW", "1") != "0"           # 0 qilsangiz yangi akkaunt xabari o'chadi
+TG_API = os.environ.get("TG_API", "https://api.telegram.org").rstrip("/")
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 if SUPABASE_URL.endswith("/rest/v1"):
     SUPABASE_URL = SUPABASE_URL[:-8]
@@ -332,6 +335,170 @@ def render_index():
     return html
 
 
+def tg(method, params, timeout=20):
+    """Telegram Bot API (BOT_TOKEN). Xatoda ham dict qaytaradi: {"ok": False, "error_code": ..}."""
+    req = urllib.request.Request(f"{TG_API}/bot{BOT_TOKEN}/{method}",
+                                 data=json.dumps(params, ensure_ascii=False).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            body = json.loads(exc.read().decode("utf-8", "ignore"))
+        except ValueError:
+            body = {}
+        return {"ok": False, "error_code": exc.code, "description": body.get("description", ""),
+                "parameters": body.get("parameters", {})}
+
+
+def sub_add(chat_id, name, username, lang):
+    sb("POST", "subscribers?on_conflict=chat_id",
+       [{"chat_id": int(chat_id), "first_name": txt(name, 80), "username": txt(username, 80),
+         "lang": "ru" if str(lang or "").startswith("ru") else "uz"}],
+       prefer="resolution=merge-duplicates,return=minimal")
+
+
+def sub_del(chat_id):
+    sb("DELETE", f"subscribers?chat_id=eq.{int(chat_id)}", prefer="return=minimal")
+
+
+def sub_all():
+    out, off = [], 0
+    while True:
+        rows = sb("GET", f"subscribers?select=chat_id,lang&order=chat_id.asc&limit=1000&offset={off}") or []
+        out += rows
+        if len(rows) < 1000:
+            return out
+        off += 1000
+
+
+def news_text(p, lang):
+    ru = lang == "ru"
+    name = p.get("name_ru" if ru else "name_uz") or p.get("name_uz") or p.get("name_ru") or ""
+    desc = str(p.get("desc_ru" if ru else "desc_uz") or "").strip()
+    if len(desc) > 250:
+        desc = desc[:247] + "…"
+    price = f"{num(p.get('price')):,}".replace(",", " ")
+    lines = ["🆕 Новый аккаунт!" if ru else "🆕 Yangi akkaunt qo‘shildi!", "", name,
+             f"💰 {price} " + ("сум" if ru else "so‘m"),
+             ("🏆 Уровень: " if ru else "🏆 Daraja: ") + f"{p.get('level', 0)} · " + ("Скины: " if ru else "Skin: ") + f"{p.get('skins', 0)}"]
+    if desc:
+        lines += ["", desc]
+    lines += ["", "Отписаться: /stop" if ru else "To‘xtatish: /stop"]
+    return "\n".join(lines)[:1000]
+
+
+def send_news(chat_id, p, lang):
+    """Bitta obunachiga yangi akkaunt haqida xabar yuboradi. 'dead' qaytarsa, obunachi botni to'xtatgan."""
+    text = news_text(p, lang)
+    markup = None
+    if SITE_URL:
+        markup = {"inline_keyboard": [[{"text": "🛒 Открыть на сайте" if lang == "ru" else "🛒 Saytda ko‘rish", "url": SITE_URL}]]}
+    photo = next((u for u in str(p.get("img") or "").split() if u.startswith("https://")), None)
+    for attempt in range(2):
+        res = None
+        if photo:
+            params = {"chat_id": chat_id, "photo": photo, "caption": text}
+            if markup:
+                params["reply_markup"] = markup
+            res = tg("sendPhoto", params)
+        if not res or (not res.get("ok") and res.get("error_code") not in (403, 429)):
+            params = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+            if markup:
+                params["reply_markup"] = markup
+            res = tg("sendMessage", params)
+        if res.get("ok"):
+            return "ok"
+        code = res.get("error_code")
+        if code == 429 and attempt == 0:
+            time.sleep(min(int(res.get("parameters", {}).get("retry_after", 2)), 30) + 1)
+            continue
+        if code == 403 or (code == 400 and "chat not found" in str(res.get("description", "")).lower()):
+            return "dead"
+        print("Yangi akkaunt xabari yuborilmadi:", code, res.get("description"))
+        return "fail"
+    return "fail"
+
+
+def notify_new(products):
+    """Yangi qo'shilgan akkauntlar haqida barcha obunachilarga xabar yuboradi (alohida oqimda)."""
+    products = [p for p in products if not p.get("sold")][:5]
+    if not (NOTIFY_NEW and BOT_TOKEN and USE_DB and products):
+        return
+
+    def run():
+        try:
+            subs = sub_all()
+        except RuntimeError as exc:
+            print("Obunachilarni o'qib bo'lmadi ('subscribers' jadvali ochilganmi?):", exc)
+            return
+        ok = dead = 0
+        for p in products:
+            for s in list(subs):
+                try:
+                    r = send_news(s["chat_id"], p, s.get("lang") or "uz")
+                except Exception as exc:  # noqa: BLE001
+                    print("Xabar yuborishda xato:", exc)
+                    continue
+                if r == "ok":
+                    ok += 1
+                elif r == "dead":
+                    dead += 1
+                    subs.remove(s)
+                    try:
+                        sub_del(s["chat_id"])
+                    except RuntimeError:
+                        pass
+                time.sleep(0.05)   # Telegram chegarasi: sekundiga ~30 ta
+        print(f"Yangi akkaunt xabari: {ok} ta yuborildi, {dead} ta obunachi botni to'xtatgan edi.")
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def bot_message(m):
+    """Botga kelgan xabar: /start obuna qiladi, /stop obunani o'chiradi."""
+    chat = m.get("chat") or {}
+    text = str(m.get("text") or "").strip()
+    if chat.get("type") != "private" or not text.startswith("/"):
+        return
+    cmd = text.split()[0].split("@")[0].lower()
+    user = m.get("from") or {}
+    ru = str(user.get("language_code") or "").startswith("ru")
+    if cmd == "/start":
+        sub_add(chat["id"], user.get("first_name"), user.get("username"), user.get("language_code"))
+        msg = ("✅ Вы подписались! Когда на сайте появится новый аккаунт, я сразу сообщу.\nОтписаться: /stop" if ru
+               else "✅ Obuna bo‘ldingiz! Saytga yangi akkaunt qo‘shilganda darrov xabar beraman.\nTo‘xtatish: /stop")
+        tg("sendMessage", {"chat_id": chat["id"], "text": msg})
+    elif cmd == "/stop":
+        sub_del(chat["id"])
+        tg("sendMessage", {"chat_id": chat["id"], "text": "Вы отписались. Вернуться: /start" if ru
+                           else "Obuna to‘xtatildi. Qayta yoqish: /start"})
+
+
+def bot_poll():
+    """Botga yozilgan /start va /stop larni o'qib turadi."""
+    offset = 0
+    while True:
+        try:
+            res = tg("getUpdates", {"offset": offset, "timeout": 30, "allowed_updates": ["message"]}, timeout=45)
+            if not res.get("ok"):
+                print("Obuna boti: getUpdates xato:", res.get("error_code"), res.get("description"))
+                time.sleep(20)
+                continue
+            for upd in res.get("result", []):
+                offset = upd["update_id"] + 1
+                try:
+                    bot_message(upd.get("message") or {})
+                except RuntimeError as exc:
+                    print("Obunani saqlab bo'lmadi ('subscribers' jadvali ochilganmi?):", exc)
+                except Exception as exc:  # noqa: BLE001
+                    print("Bot xabarida xato:", exc)
+        except Exception as exc:  # noqa: BLE001
+            print("Obuna boti aloqa xatosi:", exc)
+            time.sleep(5)
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -540,12 +707,14 @@ class H(BaseHTTPRequestHandler):
         if not isinstance(items, list):
             return self.send(400, {"error": "noto‘g‘ri ma’lumot"})
         items = clean(items)
-        old_urls = set()
+        old_urls, old_ids, old_ok = set(), set(), False
         if USE_DB:
             try:
-                old_urls = img_urls(load())
-            except RuntimeError:
-                old_urls = set()
+                old_items = load()
+                old_urls, old_ok = img_urls(old_items), True
+                old_ids = {int(x.get("id", 0)) for x in old_items if isinstance(x, dict)}
+            except (RuntimeError, ValueError, TypeError):
+                old_urls, old_ids, old_ok = set(), set(), False
         try:
             save(items)
             if USE_DB:  # haqiqatan yozilganini bazadan qayta o'qib tekshiramiz
@@ -554,6 +723,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(502, {"error": str(exc)})
         if USE_DB and old_urls:
             cleanup_images(old_urls - img_urls(items))
+        if USE_DB and old_ok:   # eski ro'yxat o'qilgan bo'lsagina: yangi ID li akkauntlar haqida xabar
+            notify_new([p for p in items if isinstance(p, dict) and int(p.get("id", 0)) not in old_ids])
         self.send(200, {"products": items})
 
 
@@ -570,4 +741,6 @@ if __name__ == "__main__":
     if not PASSWORD:
         print("DIQQAT: ADMIN_PASSWORD o'rnatilmagan, admin panel ishlamaydi.")
     print("Logo:", find_logo() or "topilmadi (repoga logo.png qo'shing)")
+    if BOT_TOKEN and USE_DB and NOTIFY_NEW:
+        threading.Thread(target=bot_poll, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
