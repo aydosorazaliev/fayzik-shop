@@ -244,6 +244,53 @@ def storage_upload(raw, ctype):
     return f"{SUPABASE_URL}/storage/v1/object/public/{STORAGE_BUCKET}/{name}"
 
 
+def img_urls(items):
+    """Akkauntlar ro'yxatidagi barcha rasm havolalari."""
+    out = set()
+    for it in items or []:
+        if isinstance(it, dict):
+            out.update(str(it.get("img") or "").split())
+    return out
+
+
+def cleanup_images(candidates):
+    """Saytdan olib tashlangan rasmlarni Supabase Storage'dan ham o'chiradi.
+    Faqat bizning bucket'dagi va endi hech qayerda (akkaunt yoki isbotda) ishlatilmaydigan rasmlar o'chadi.
+    Xato bo'lsa ham asosiy saqlashga xalaqit bermaydi, alohida oqimda ishlaydi."""
+    candidates = {u for u in (candidates or set()) if isinstance(u, str)}
+    if not USE_DB or not candidates:
+        return
+
+    def run():
+        try:
+            prefix = f"{SUPABASE_URL}/storage/v1/object/public/{STORAGE_BUCKET}/"
+            todo = [u for u in candidates if u.startswith(prefix)]
+            if not todo:
+                return
+            used = img_urls(load())
+            try:
+                used |= {r.get("url") for r in (sb("GET", "proofs?select=url") or []) if r.get("url")}
+            except RuntimeError:
+                return  # isbot ro'yxatini bilib bo'lmasa, xavfsizlik uchun hech narsa o'chirmaymiz
+            for url in todo:
+                if url in used:
+                    continue
+                name = url[len(prefix):]
+                if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", name):
+                    continue
+                req = urllib.request.Request(
+                    f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{name}", method="DELETE",
+                    headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY})
+                try:
+                    urllib.request.urlopen(req, timeout=15).read()
+                except Exception as exc:  # noqa: BLE001
+                    print("Rasmni Storage'dan o'chirib bo'lmadi:", name, exc)
+        except Exception as exc:  # noqa: BLE001
+            print("Rasmlarni tozalashda xato:", exc)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def sign(exp):
     return hmac.new(SECRET, str(exp).encode(), hashlib.sha256).hexdigest()
 
@@ -352,10 +399,18 @@ class H(BaseHTTPRequestHandler):
         pid = num(dict(parse_qsl(query)).get("id"), 0, 10**12)
         if not USE_DB or not pid:
             return self.send(400, {"error": "noto'g'ri so'rov"})
+        purl = None
+        try:
+            rows = sb("GET", f"proofs?select=url&id=eq.{pid}")
+            purl = rows[0].get("url") if rows else None
+        except (RuntimeError, IndexError, AttributeError):
+            purl = None
         try:
             sb("DELETE", f"proofs?id=eq.{pid}", prefer="return=minimal")
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
+        if purl:
+            cleanup_images({purl})
         return self.send(200, {"ok": True})
 
     def body(self):
@@ -485,12 +540,20 @@ class H(BaseHTTPRequestHandler):
         if not isinstance(items, list):
             return self.send(400, {"error": "noto‘g‘ri ma’lumot"})
         items = clean(items)
+        old_urls = set()
+        if USE_DB:
+            try:
+                old_urls = img_urls(load())
+            except RuntimeError:
+                old_urls = set()
         try:
             save(items)
             if USE_DB:  # haqiqatan yozilganini bazadan qayta o'qib tekshiramiz
                 items = load()
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
+        if USE_DB and old_urls:
+            cleanup_images(old_urls - img_urls(items))
         self.send(200, {"products": items})
 
 
