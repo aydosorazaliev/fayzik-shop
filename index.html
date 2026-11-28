@@ -114,6 +114,127 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 #dv.fs{padding:0}#dv.fs #dbox{display:block;width:100%;height:100%;border-radius:0}
 #dv.fs .dinfo,#dv.fs .thumbs{display:none}#dv.fs .gmain{aspect-ratio:auto;height:100%}#dv.fs .gmain img{cursor:zoom-out}
 @media(max-width:760px){#dv{padding:0;align-items:flex-end}#dbox{grid-template-columns:1fr;border-radius:18px 18px 0 0;max-height:94%}}
+
+/* ===== v2: zamonaviy ko'rinish ===== */
+:root{--ease:cubic-bezier(.2,.7,.2,1)}
+.btn-press,.go{will-change:transform}
+.go:active:not(:disabled){transform:scale(.97)}
+
+/* Kartochkalar */
+.card{border-radius:18px;padding:10px 10px 12px;transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}
+.card:not(.sold):hover{transform:translateY(-4px);border-color:rgba(255,190,92,.6);box-shadow:0 16px 36px rgba(0,0,0,.5),0 0 28px rgba(255,150,30,.1)}
+.pic{border-radius:13px}
+.pic img{opacity:0;transition:transform .6s var(--ease),opacity .4s}
+.pic img.ld{opacity:1}
+.card:not(.sold):hover .pic img{transform:scale(1.06)}
+.pic::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none}
+.lv{z-index:2;border-radius:8px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.lv.pc{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.price{font-size:21px;letter-spacing:-.2px}
+.card.sold .pic img{filter:grayscale(.6)}
+
+/* Rasm ochilgan oyna (modal) */
+#dv{background:rgba(5,5,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#dbox{width:min(1120px,100%);grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:22px;padding:18px;border-radius:22px;background:linear-gradient(160deg,#1b1b22,#121216);box-shadow:0 30px 80px rgba(0,0,0,.65);animation:fzpop .3s var(--ease)}
+@keyframes fzpop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes fzfade{from{opacity:0}to{opacity:1}}
+.gal{min-width:0}
+.gmain{aspect-ratio:16/10;max-height:72vh;border-radius:14px;isolation:isolate;background:#0a0a0c}
+/* rasm atrofidagi qora joyni rasmning o'z ranglari bilan to'ldiradi */
+.gmain img.amb{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;cursor:default;filter:blur(30px) saturate(1.5) brightness(.5);z-index:0;pointer-events:none}
+.gmain img.mi{position:relative;z-index:1;animation:fzfade .3s;image-rendering:auto;filter:brightness(1.08) contrast(1.07) saturate(1.18)}
+.gn{z-index:2;width:44px;height:44px;background:rgba(15,15,20,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);transition:background .2s,transform .2s}
+.gn:hover{background:rgba(244,154,25,.85);color:#1d1006}
+.gc{z-index:2;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.thumbs{position:relative;gap:10px;margin-top:12px;scrollbar-width:thin;scrollbar-color:#6f491d transparent}
+.thumbs img{width:88px;height:60px;border-radius:10px;opacity:.55;transition:opacity .2s,transform .2s,border-color .2s}
+.thumbs img:hover{opacity:.9}
+.thumbs img.on{opacity:1;transform:translateY(-2px);box-shadow:0 6px 16px rgba(244,154,25,.25)}
+
+/* O'ng tomon: ma'lumot */
+.dinfo{gap:14px}
+.dinfo h2{font-size:26px}
+.dinfo .price{font-size:32px;background:linear-gradient(100deg,#fff2d4,#ffc15b 60%,#f49a19);-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content}
+.meta2 span{border-radius:999px;padding:5px 13px;background:rgba(103,197,255,.08);border-color:rgba(103,197,255,.3)}
+.meta2 span:nth-child(1){color:var(--or1);background:rgba(255,170,50,.09);border-color:rgba(255,200,100,.35)}
+.meta2 span:nth-child(3){color:var(--ok);background:rgba(62,209,127,.09);border-color:rgba(62,209,127,.3)}
+.dfull{line-height:1.65;color:#cfc8be}
+.acts{gap:10px}
+.acts .go{padding:13px 10px;font-size:14px;border-radius:12px}
+#dv.fs .gmain{max-height:none;border-radius:0}
+
+@media(max-width:760px){
+  #dbox{grid-template-columns:1fr;border-radius:22px 22px 0 0;padding:12px;gap:14px;animation:fzsheet .32s var(--ease)}
+  .gmain{max-height:52vh}
+  .gn{width:38px;height:38px}
+  .thumbs img{width:72px;height:52px}
+  .dinfo h2{font-size:22px}
+  .dinfo .price{font-size:28px}
+  .acts{position:sticky;bottom:0;padding:12px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#121216 28%)}
+}
+@keyframes fzsheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#dbox,.gmain img.mi{animation:none}.card,.pic img,.thumbs img,.gn{transition:none}.card:hover{transform:none}}
+/* FAYZIK SHOP — DARK PURPLE / GOLD PREMIUM THEME */
+:root{--or1:#e9d5ff;--or2:#b78cff;--gold:#d7b46a;--line:rgba(183,140,255,.25);--panel:#111019;--bg:#0c0a12;--txt:#f5efff;--mut:#b7abc9;--blue:#d1b7ff;--ok:#83e0b0}
+body{background:radial-gradient(900px 620px at 8% -10%,rgba(151,93,235,.2),transparent 62%),#08070d}
+.app{background:linear-gradient(180deg,#0d0b14,#0a0910)}
+.brand{background:linear-gradient(145deg,#21172f,#100d19);border-color:rgba(215,180,106,.55);box-shadow:0 8px 28px rgba(103,65,160,.18)}
+.brand img{filter:drop-shadow(0 0 10px rgba(183,140,255,.55))}
+.brand i{color:#e4c477}
+.menu,.lang,.seg{background:#100d18;border-color:rgba(183,140,255,.22)}
+.menu a:first-child,.lang button.on{background:linear-gradient(135deg,#302044,#1c1428);color:#e5ccff}
+.seg button.on{background:linear-gradient(115deg,#f0d99b,#b78cff);color:#170f20}
+.go{background:linear-gradient(115deg,#f3dfaa 0%,#d9b56e 38%,#a878e8 100%);color:#170f20;box-shadow:0 7px 24px rgba(151,105,216,.24),inset 0 1px rgba(255,255,255,.55)}
+.go.ghost{border-color:rgba(215,180,106,.5);color:#e7ceff}
+.hero{border-color:rgba(215,180,106,.65);box-shadow:0 0 28px rgba(151,105,216,.16);background:linear-gradient(90deg,rgba(5,4,10,.96) 0%,rgba(9,6,15,.8) 48%,rgba(5,4,10,.2) 100%),var(--hero) center 43%/cover}
+.hero h1{background:linear-gradient(100deg,#fff9ec 8%,#e5ccff 58%,#d8b66f 100%);-webkit-background-clip:text;background-clip:text}
+.badge{background:rgba(22,14,34,.86);border-color:#b78cff;color:#ead9ff}
+.stat{background:linear-gradient(140deg,#1b1426,#100d18);border-color:rgba(183,140,255,.28)}
+.stat:hover{border-color:#d7b46a}
+.cat{border-color:rgba(183,140,255,.35);background:radial-gradient(240px 150px at 95% 100%,rgba(164,116,224,.25),transparent 72%),linear-gradient(120deg,#1c1527,#100d18)}
+.cat:hover,.cat.on{border-color:#d7b46a}
+.card{background:linear-gradient(155deg,#21182e,#110e19);border-color:rgba(183,140,255,.3);box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.card:hover{border-color:rgba(215,180,106,.8);box-shadow:0 12px 32px rgba(119,78,169,.2);transform:translateY(-2px)}
+.pic{background:radial-gradient(circle at 50% 55%,#38244f,#100d18 75%);border:1px solid rgba(215,180,106,.35)}
+.pic::after,.gmain::after{content:"FAYZIK SHOP";position:absolute;right:10px;bottom:10px;z-index:2;pointer-events:none;font-size:clamp(9px,1.3vw,13px);font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.42);text-shadow:0 1px 5px rgba(0,0,0,.9);border:1px solid rgba(215,180,106,.28);border-radius:5px;padding:3px 6px;background:rgba(12,8,20,.18)}
+.pic::before,.gmain::before{content:"✦";position:absolute;top:9px;right:10px;z-index:2;pointer-events:none;color:rgba(232,205,255,.7);font-size:14px;text-shadow:0 0 10px #a878e8}
+.pic img{filter:saturate(1.06) contrast(1.03)}
+.lv{background:linear-gradient(180deg,#f0d99b,#b78cff);color:#1b1125}
+.price,.dinfo .price{color:#ead3ff;text-shadow:0 0 18px rgba(183,140,255,.15)}
+.bar{background:linear-gradient(90deg,#9c6cdb,#d7b46a,#b78cff)}
+.meta{color:#d7b8ff}
+#dbox{background:linear-gradient(145deg,#1b1426,#0e0b15);border-color:rgba(215,180,106,.45);box-shadow:0 20px 70px rgba(0,0,0,.5)}
+.gmain{border:1px solid rgba(215,180,106,.35);background:radial-gradient(circle at 50% 50%,#261936,#09070e)}
+.thumbs img.on{border-color:#d7b46a;box-shadow:0 0 12px rgba(183,140,255,.35)}
+.meta2 span{background:#21182e;border-color:rgba(183,140,255,.28);color:#dfc9ff}
+#panel{background:linear-gradient(160deg,#171121,#0d0b13);border-color:rgba(183,140,255,.3)}
+input{background:#0b0811;border-color:rgba(183,140,255,.28)}
+.x{border-color:rgba(183,140,255,.3)}
+@media(max-width:760px){#dbox{border-color:rgba(215,180,106,.4)}}
+
+
+/* ===== birlashtirish: kattaroq rasmlar va mening hover/modal sozlamalarim ===== */
+.grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:18px}
+.pic{aspect-ratio:1.45}
+.pic::after{height:auto;background:rgba(12,8,20,.18)}
+.card:hover{transform:none}
+.card:not(.sold):hover{transform:translateY(-4px);border-color:rgba(215,180,106,.8);box-shadow:0 16px 36px rgba(0,0,0,.5),0 0 28px rgba(151,105,216,.22)}
+#dbox{width:min(1240px,100%);grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr);background:linear-gradient(145deg,#1b1426,#0e0b15)}
+.gmain{aspect-ratio:16/10;max-height:78vh;background:#09070e}
+.gmain img.amb{filter:blur(30px) saturate(1.5) brightness(.5)}
+.dinfo .price{background:linear-gradient(100deg,#fff2d4,#e4c477 55%,#b78cff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.meta2 span:nth-child(1){color:#f0d99b;background:rgba(215,180,106,.1);border-color:rgba(215,180,106,.4)}
+.meta2 span:nth-child(2){color:#dfc9ff;background:rgba(183,140,255,.1);border-color:rgba(183,140,255,.35)}
+.meta2 span:nth-child(3){color:#83e0b0;background:rgba(131,224,176,.08);border-color:rgba(131,224,176,.3)}
+.thumbs img{width:96px;height:66px}
+.thumbs img.on{border-color:#d7b46a}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pic{aspect-ratio:1.3}.gmain{max-height:56vh}.acts{background:linear-gradient(transparent,#0e0b15 28%)}}
+
+/* hisoblagich (1 / 3) watermark ustiga tushmasligi uchun chapga o'tkazildi */
+.gc{right:auto;left:12px;bottom:12px}
+
+/* telefon: modal bir ustunli bo'lishi shart (yuqoridagi keng oyna qoidasini bosib yozadi) */
+@media(max-width:760px){#dbox{grid-template-columns:1fr;width:100%}}
 </style>
 </head>
 <body>
@@ -205,7 +326,7 @@ function renderDetail(){
   const x=el("button","x dx","✕");x.setAttribute("aria-label","X");x.onclick=closeDetail;
   const g=el("div","gal"),main=el("div","gmain");
   if(list.length){
-    const im=el("img");im.src=list[gi];im.alt="";im.onclick=()=>$("dv").classList.toggle("fs");main.append(im);
+    const am=el("img","amb");am.src=list[gi];am.alt="";am.setAttribute("aria-hidden","true");const im=el("img","mi");im.src=list[gi];im.alt="";im.decoding="async";im.onclick=()=>$("dv").classList.toggle("fs");main.append(am,im);
     if(list.length>1){
       const pv=el("button","gn gp","‹"),nx=el("button","gn gx","›");
       pv.onclick=()=>{gi=(gi+list.length-1)%list.length;renderDetail()};nx.onclick=()=>{gi=(gi+1)%list.length;renderDetail()};
@@ -225,6 +346,7 @@ function renderDetail(){
   const c=el("button","go ghost",t("contact"));c.onclick=openSupport;
   const r=el("div","acts");r.append(...(p.proof?[c]:[b,c]));info.append(r);
   box.append(x,g,info);
+  {const th=box.querySelector(".thumbs"),on=th&&th.querySelector(".on");if(on)th.scrollLeft=on.offsetLeft-th.clientWidth/2+on.offsetWidth/2}
 }
 $("dv").onclick=e=>{if(e.target===$("dv"))closeDetail()};
 document.addEventListener("keydown",e=>{
@@ -271,7 +393,7 @@ function render(){
   const mx=Math.max(1,...products.map(p=>p.skins||0));
   list.forEach(p=>{
     const c=el("article","card"+(p.sold?" sold":"")),pic=el("div","pic",p.emoji||"🎮");
-    const L=imgs(p);if(L.length){const im=el("img");im.src=L[0];im.alt="";im.loading="lazy";im.onerror=()=>im.remove();pic.append(im);if(L.length>1)pic.append(el("span","lv pc","📷 "+L.length))}pic.onclick=()=>openDetail(p.id)
+    const L=imgs(p);if(L.length){const im=el("img");im.alt="";im.loading="lazy";im.decoding="async";im.onload=()=>im.classList.add("ld");im.onerror=()=>im.remove();im.src=L[0];pic.append(im);if(L.length>1)pic.append(el("span","lv pc","📷 "+L.length))}pic.onclick=()=>openDetail(p.id)
     pic.append(p.sold?el("span","lv s",t("sold")):el("span","lv",t("lvl")+" "+p.level));
     const bar=el("div","bar"),pt=el("i");pt.style.left=Math.min(96,(p.skins||0)/mx*100)+"%";bar.append(pt);
     const meta=el("div","meta");meta.append(el("span","",t("skins")+" "+p.skins),el("span","",t("lvl")+" "+p.level));
