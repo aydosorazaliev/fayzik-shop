@@ -415,19 +415,31 @@ function renderCart(){
   rows.forEach(p=>{const it=el("div","item"),d=el("div");d.append(el("b","",p["name_"+lang]||p.name_uz),el("br"),el("span","",fmt(p.price)));
     const x=el("button","x","✕");x.onclick=()=>{cart=cart.filter(i=>i!==p.id);save();render()};it.append(d,x);box.append(it)});
 }
-async function send(){
-  const msg=$("msg"),btn=$("send"),name=$("nm").value.trim(),username=$("un").value.trim().replace(/^@/,"");
+function send(){
+  const msg=$("msg"),name=$("nm").value.trim(),username=$("un").value.trim().replace(/^@/,"");
   msg.className="msg";msg.textContent="";
   if(!name){msg.className="msg err";msg.textContent=t("needName");$("nm").focus();return}
-  btn.disabled=true;btn.textContent=t("sending");
-  try{
-    const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:cart.map(id=>({id,qty:1})),name,username,initData:tg?tg.initData:""})});
-    let d={};try{d=await r.json()}catch(e){}
-    if(!r.ok)throw new Error(d.error||t("fail"));
-    msg.className="msg ok";msg.textContent=d.message||t("done");cart=[];save();render();load();
-  }catch(e){msg.className="msg err";msg.textContent=e.message||t("fail")}
-  finally{btn.textContent=t("send");btn.disabled=!cart.length}
+  const rows=cart.map(id=>products.find(p=>p.id===id)).filter(Boolean);
+  if(!rows.length){msg.className="msg err";msg.textContent=t("cartEmpty");return}
+  const total=rows.reduce((sum,p)=>sum+Number(p.price||0),0);
+  const orderText=[
+    "🛒 FAYZIK FF SHOP — BUYURTMA",
+    "👤 Ism: "+name,
+    "📨 Telegram: "+(username?"@"+username:"Ko‘rsatilmagan"),
+    "",
+    ...rows.map(p=>"• "+(p["name_"+lang]||p.name_uz||"")+" — "+fmt(p.price)),
+    "",
+    "💰 JAMI: "+fmt(total)
+  ].join("\n");
+  const support=String(SUPPORT_TG||"").trim().replace(/^https?:\/\/t\.me\//i,"").replace(/^@/,"");
+  if(!support){msg.className="msg err";msg.textContent="Admin Telegram username'i hali sozlanmagan.";return}
+  const url="https://t.me/"+encodeURIComponent(support)+"?text="+encodeURIComponent(orderText);
+  if(tg&&tg.openTelegramLink){try{tg.openTelegramLink(url);msg.className="msg ok";msg.textContent="Telegram lichkangiz ochildi. Buyurtma xabarini yuboring.";return}catch(e){}}
+  const w=window.open(url,"_blank","noopener");
+  if(!w){location.href=url;return}
+  msg.className="msg ok";msg.textContent="Telegram lichkangiz ochildi. Buyurtma xabarini yuboring.";
 }
+
 $("cartBtn").onclick=()=>{$("ov").classList.add("open");$("msg").textContent=""};
 $("close").onclick=()=>$("ov").classList.remove("open");
 $("ov").onclick=e=>{if(e.target===$("ov"))$("ov").classList.remove("open")};
