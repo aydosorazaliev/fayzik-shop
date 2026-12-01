@@ -660,7 +660,7 @@ class H(BaseHTTPRequestHandler):
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
         products = {int(p["id"]): p for p in catalog if isinstance(p, dict) and str(p.get("id", "")).isdigit()}
-        lines, total = [], 0
+        lines, total, photos = [], 0, []
         for entry in raw_items:
             if not isinstance(entry, dict):
                 continue
@@ -671,6 +671,9 @@ class H(BaseHTTPRequestHandler):
             subtotal = num(product.get("price")) * qty
             total += subtotal
             title = txt(product.get("name_uz") or product.get("name_ru"), 120)
+            photo = next((u for u in str(product.get("img") or "").split() if u.startswith("https://")), None)
+            if photo:
+                photos.append((photo, f"{title} × {qty} — {subtotal:,} so‘m".replace(",", " ")))
             lines.append(f"• {title} × {qty} — {subtotal:,} so‘m".replace(",", " "))
         if not lines:
             return self.send(400, {"error": "Buyurtmada mahsulot topilmadi."})
@@ -695,6 +698,13 @@ class H(BaseHTTPRequestHandler):
             telegram_send_message(message)
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
+        for photo, caption in photos:
+            try:
+                res = tg("sendPhoto", {"chat_id": ADMIN_CHAT_ID, "photo": photo, "caption": caption[:1000]})
+                if not res.get("ok"):
+                    print("Buyurtma rasmi yuborilmadi:", res.get("description"))
+            except Exception as exc:  # noqa: BLE001
+                print("Buyurtma rasmi xatosi:", exc)
         return self.send(200, {"ok": True, "message": "Buyurtmangiz adminga yuborildi!"})
 
     def do_PUT(self):
