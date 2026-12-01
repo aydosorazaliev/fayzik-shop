@@ -456,8 +456,57 @@ def notify_new(products):
     threading.Thread(target=run, daemon=True).start()
 
 
+def shop_menu_keyboard():
+    """FAYZIK FF SHOP menyusi; mavjud sayt va admin manzillaridan foydalanadi."""
+    site = SITE_URL or "https://fayzik-shop.onrender.com"
+    admin_url = "https://t.me/Fayzik_admin"
+    catalog_button = {"text": "🛍 Katalog", "url": site}
+    search_button = {"text": "🔎 Qidirish", "url": site}
+    return {"inline_keyboard": [
+        [catalog_button, search_button],
+        [{"text": "📦 Buyurtmalarim", "callback_data": "shop:orders"}],
+        [{"text": "💳 To‘lov qilish", "callback_data": "shop:payment"}],
+        [{"text": "💎 Almaz va vaucher", "callback_data": "shop:diamonds"}],
+        [{"text": "💬 Yordam", "url": admin_url}, {"text": "⭐ Fikr bildirish", "url": admin_url}],
+    ]}
+
+
+def send_shop_menu(chat_id, ru=False, prefix=None):
+    title = ("🛍 FAYZIK FF SHOP\nKerakli bo‘limni tanlang:" if not ru
+             else "🛍 FAYZIK FF SHOP\nВыберите нужный раздел:")
+    if prefix:
+        title = prefix + "\n\n" + title
+    tg("sendMessage", {"chat_id": chat_id, "text": title,
+                        "reply_markup": shop_menu_keyboard(), "disable_web_page_preview": True})
+
+
+def bot_callback(q):
+    """Shop menyusidagi inline tugmalarni qayta ishlaydi."""
+    data = str(q.get("data") or "")
+    msg = q.get("message") or {}
+    chat = msg.get("chat") or {}
+    user = q.get("from") or {}
+    chat_id = chat.get("id")
+    if not chat_id or chat.get("type") != "private" or not data.startswith("shop:"):
+        return
+    ru = str(user.get("language_code") or "").startswith("ru")
+    tg("answerCallbackQuery", {"callback_query_id": q.get("id", "")})
+    answers = {
+        "catalog": ("Katalogni ko‘rish uchun quyidagi sayt tugmasidan foydalaning." if not ru else "Откройте каталог на сайте."),
+        "search": ("Qidirish sayt katalogida mavjud. ‘Katalog’ tugmasini bosing." if not ru else "Поиск доступен в каталоге сайта."),
+        "orders": ("Buyurtmangiz holatini bilish uchun @Fayzik_admin ga yozing." if not ru else "Чтобы узнать статус заказа, напишите @Fayzik_admin."),
+        "payment": ("To‘lov bo‘yicha ma’lumotni buyurtmani kelishgandan so‘ng @Fayzik_admin beradi." if not ru else "Реквизиты для оплаты уточняйте у @Fayzik_admin после согласования заказа."),
+        "diamonds": ("Almaz va vaucher xizmati bo‘yicha narx hamda buyurtma uchun @Fayzik_admin ga yozing." if not ru else "По ценам и заказу алмазов/ваучеров напишите @Fayzik_admin."),
+    }
+    key = data.split(":", 1)[1]
+    if key in answers:
+        tg("sendMessage", {"chat_id": chat_id, "text": answers[key],
+                            "reply_markup": shop_menu_keyboard() if key in ("catalog", "search") else None,
+                            "disable_web_page_preview": True})
+
+
 def bot_message(m):
-    """Botga kelgan xabar: /start obuna qiladi, /stop obunani o'chiradi."""
+    """/start obuna qiladi va shop menyusini ko'rsatadi; /stop obunani o'chiradi."""
     chat = m.get("chat") or {}
     text = str(m.get("text") or "").strip()
     if chat.get("type") != "private" or not text.startswith("/"):
@@ -469,7 +518,9 @@ def bot_message(m):
         sub_add(chat["id"], user.get("first_name"), user.get("username"), user.get("language_code"))
         msg = ("✅ Вы подписались! Когда на сайте появится новый аккаунт, я сразу сообщу.\nОтписаться: /stop" if ru
                else "✅ Obuna bo‘ldingiz! Saytga yangi akkaunt qo‘shilganda darrov xabar beraman.\nTo‘xtatish: /stop")
-        tg("sendMessage", {"chat_id": chat["id"], "text": msg})
+        send_shop_menu(chat["id"], ru, msg)
+    elif cmd == "/menu":
+        send_shop_menu(chat["id"], ru)
     elif cmd == "/stop":
         sub_del(chat["id"])
         tg("sendMessage", {"chat_id": chat["id"], "text": "Вы отписались. Вернуться: /start" if ru
@@ -477,11 +528,11 @@ def bot_message(m):
 
 
 def bot_poll():
-    """Botga yozilgan /start va /stop larni o'qib turadi."""
+    """Botga yozilgan xabarlar va menyu tugmalarini o'qib turadi."""
     offset = 0
     while True:
         try:
-            res = tg("getUpdates", {"offset": offset, "timeout": 30, "allowed_updates": ["message"]}, timeout=45)
+            res = tg("getUpdates", {"offset": offset, "timeout": 30, "allowed_updates": ["message", "callback_query"]}, timeout=45)
             if not res.get("ok"):
                 print("Obuna boti: getUpdates xato:", res.get("error_code"), res.get("description"))
                 time.sleep(20)
@@ -489,7 +540,10 @@ def bot_poll():
             for upd in res.get("result", []):
                 offset = upd["update_id"] + 1
                 try:
-                    bot_message(upd.get("message") or {})
+                    if upd.get("message"):
+                        bot_message(upd.get("message") or {})
+                    elif upd.get("callback_query"):
+                        bot_callback(upd.get("callback_query") or {})
                 except RuntimeError as exc:
                     print("Obunani saqlab bo'lmadi ('subscribers' jadvali ochilganmi?):", exc)
                 except Exception as exc:  # noqa: BLE001
@@ -751,6 +805,6 @@ if __name__ == "__main__":
     if not PASSWORD:
         print("DIQQAT: ADMIN_PASSWORD o'rnatilmagan, admin panel ishlamaydi.")
     print("Logo:", find_logo() or "topilmadi (repoga logo.png qo'shing)")
-    if BOT_TOKEN and USE_DB and NOTIFY_NEW:
+    if BOT_TOKEN and USE_DB:
         threading.Thread(target=bot_poll, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
