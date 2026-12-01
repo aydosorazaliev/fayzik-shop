@@ -103,19 +103,24 @@ def verify_telegram_init_data(init_data):
         return None
 
 
-def telegram_send_message(text):
+def telegram_send_message(text, reply_markup=None):
+    """Buyurtmani ADMIN_CHAT_ID (sizning shaxsiy Telegram ID'ingiz) ga yuboradi."""
     if not BOT_TOKEN or not ADMIN_CHAT_ID:
         raise RuntimeError("BOT_TOKEN va ADMIN_CHAT_ID sozlanmagan.")
-    payload = json.dumps({"chat_id": ADMIN_CHAT_ID, "text": text, "disable_web_page_preview": True}).encode()
-    req = urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage", data=payload,
-                                 headers={"Content-Type": "application/json"}, method="POST")
+    params = {"chat_id": ADMIN_CHAT_ID, "text": text[:4000], "disable_web_page_preview": True}
+    if reply_markup:
+        params["reply_markup"] = reply_markup
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        res = tg("sendMessage", params)
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        raise RuntimeError("Telegram'ga xabar yuborilmadi. Bot tokeni va chat ID ni tekshiring.") from exc
-    if not result.get("ok"):
-        raise RuntimeError("Telegram xabarni qabul qilmadi. Botda /start bosilganini tekshiring.")
+        raise RuntimeError("Telegram bilan aloqa yo'q.") from exc
+    if not res.get("ok") and reply_markup:
+        # tugma (masalan tg://user havolasi) rad etilsa, xabarni tugmasiz qayta yuboramiz
+        params.pop("reply_markup", None)
+        res = tg("sendMessage", params)
+    if not res.get("ok"):
+        print("Buyurtma xabari yuborilmadi:", res.get("error_code"), res.get("description"))
+        raise RuntimeError("Telegram xabarni qabul qilmadi. ADMIN_CHAT_ID to'g'ri raqam ekanini va botda /start bosilganini tekshiring.")
 
 
 DEFAULTS = [
@@ -748,8 +753,13 @@ class H(BaseHTTPRequestHandler):
                    + f"\n👤 Xaridor: {name}\n📨 Username: {username or 'Ko‘rsatilmagan'}"
                    + (f"\n🆔 Telegram ID: {customer_id}" if customer_id else ""))
         save_order(name, username, customer_id, lines, total)
+        markup = None
+        if customer_id:
+            markup = {"inline_keyboard": [[{"text": "💬 Xaridorga yozish", "url": f"tg://user?id={customer_id}"}]]}
+        elif username:
+            markup = {"inline_keyboard": [[{"text": "💬 Xaridorga yozish", "url": "https://t.me/" + username.lstrip("@")}]]}
         try:
-            telegram_send_message(message)
+            telegram_send_message(message, markup)
         except RuntimeError as exc:
             return self.send(502, {"error": str(exc)})
         for photo, caption in photos:
