@@ -464,7 +464,7 @@ def notify_new(products):
 def shop_menu_keyboard():
     """FAYZIK FF SHOP menyusi; mavjud sayt va admin manzillaridan foydalanadi."""
     site = SITE_URL or "https://fayzik-shop.onrender.com"
-    admin_url = "https://t.me/Fayzik_admin"
+    admin_url = "https://t.me/Fayzik_ffstrem"
     catalog_button = {"text": "🛍 Katalog", "url": site}
     search_button = {"text": "🔎 Qidirish", "url": site}
     return {"inline_keyboard": [
@@ -499,9 +499,9 @@ def bot_callback(q):
     answers = {
         "catalog": ("Katalogni ko‘rish uchun quyidagi sayt tugmasidan foydalaning." if not ru else "Откройте каталог на сайте."),
         "search": ("Qidirish sayt katalogida mavjud. ‘Katalog’ tugmasini bosing." if not ru else "Поиск доступен в каталоге сайта."),
-        "orders": ("Buyurtmangiz holatini bilish uchun @Fayzik_admin ga yozing." if not ru else "Чтобы узнать статус заказа, напишите @Fayzik_admin."),
-        "payment": ("To‘lov bo‘yicha ma’lumotni buyurtmani kelishgandan so‘ng @Fayzik_admin beradi." if not ru else "Реквизиты для оплаты уточняйте у @Fayzik_admin после согласования заказа."),
-        "diamonds": ("Almaz va vaucher xizmati bo‘yicha narx hamda buyurtma uchun @Fayzik_admin ga yozing." if not ru else "По ценам и заказу алмазов/ваучеров напишите @Fayzik_admin."),
+        "orders": ("Buyurtmangiz holatini bilish uchun @Fayzik_ffstrem ga yozing." if not ru else "Чтобы узнать статус заказа, напишите @Fayzik_ffstrem."),
+        "payment": ("To‘lov bo‘yicha ma’lumotni buyurtmani kelishgandan so‘ng @Fayzik_ffstrem beradi." if not ru else "Реквизиты для оплаты уточняйте у @Fayzik_ffstrem после согласования заказа."),
+        "diamonds": ("Almaz va vaucher xizmati bo‘yicha narx hamda buyurtma uchun @Fayzik_ffstrem ga yozing." if not ru else "По ценам и заказу алмазов/ваучеров напишите @Fayzik_ffstrem."),
     }
     key = data.split(":", 1)[1]
     if key in answers:

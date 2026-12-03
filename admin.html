@@ -65,12 +65,12 @@ textarea{min-height:110px;resize:vertical}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>Number(n).toLocaleString("ru-RU").replace(/\u00a0/g," ")+" so'm";
-let token="",items=[],proofs=[],ed=null,pick=null;
+let token="",items=[],proofs=[],ed=null,pick=null,loaded=false;
 try{token=sessionStorage.getItem("fz_t")||""}catch(e){}
 
 function say(t,ok){const m=$("msg");m.textContent=t;m.className=ok?"ok":"err";m.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>m.style.display="none",ok?2200:5000)}
 async function api(path,opt={}){
-  const r=await fetch(path,{...opt,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})}});
+  const r=await fetch(path,{cache:"no-store",...opt,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})}});
   let d={};try{d=await r.json()}catch(e){}
   if(r.status===401&&token){logout();throw new Error("Qayta kiring")}
   if(!r.ok)throw new Error(d.error||"Xato "+r.status);
@@ -84,7 +84,8 @@ async function login(){
 }
 async function start(){
   $("login").classList.add("hide");$("app").classList.remove("hide");
-  try{items=(await api("/api/products")).products||[];proofs=(await api("/api/proofs")).proofs||[]}catch(e){say(e.message)}
+  loaded=false;try{items=(await api("/api/products")).products||[];loaded=true}catch(e){say(e.message)}
+  try{proofs=(await api("/api/proofs")).proofs||[]}catch(e){}
   drawList();drawProofs();
 }
 
@@ -115,6 +116,7 @@ const thumb=p=>{const u=parse(p.img)[0];return u?`<img class="th" src="${esc(u)}
 function drawList(){
   const box=$("p1");
   if(ed){drawEditor();return}
+  if(!loaded){box.innerHTML='<p class="sm">Akkauntlar yuklanmadi. Saqlash o\'chirilgan, hech narsa o\'chib ketmaydi.</p><button class="b" id="rl">Qayta yuklash</button>';$("rl").onclick=start;return}
   box.innerHTML=`<button class="b" id="new">+ Yangi akkaunt</button>`+
     (items.map((p,i)=>`<div class="card row">${thumb(p)}<div class="t"><b>${esc(p.name_uz)}</b>${p.sold?'<span class="tag">SOTILGAN</span>':""}<div class="sm">${fmt(p.price)} · ${esc(p.group)} · rasm: ${parse(p.img).length}</div></div>
     <button class="b g" data-e="${i}">Tahrir</button></div>`).join("")||'<p class="sm">Akkaunt yo\'q.</p>');
@@ -138,19 +140,21 @@ function drawEditor(){
     d.querySelector("button").onclick=()=>{read();ed.imgs.splice(i,1);drawEditor()};ims.append(d)});
   if(ed.imgs.length<20){const a=document.createElement("div");a.className="add";a.textContent="+ Rasm";
     a.onclick=()=>choose(async fl=>{read();await upload(fl,20-ed.imgs.length,u=>{ed.imgs.push(u)});drawEditor()});ims.append(a)}
-  $("cn").onclick=()=>{ed=null;drawList()};
+  $("cn").onclick=()=>{if(confirm("O'zgarishlar saqlanmaydi. Bekor qilinsinmi?")){ed=null;drawList()}};
   $("sv").onclick=save;
   if($("dl"))$("dl").onclick=async()=>{if(!confirm("Akkaunt o'chirilsinmi?"))return;const list=items.filter((_,i)=>i!==ed.i);if(await put(list)){ed=null;drawList()}};
 }
 function read(){const g=id=>$(id).value,p=ed.p;
   Object.assign(p,{name_uz:g("e_nu").trim(),name_ru:g("e_nr").trim(),price:+g("e_pr")||0,level:+g("e_lv")||0,skins:+g("e_sk")||0,group:g("e_gr"),emoji:g("e_em").trim()||"🎮",sold:g("e_so")==="1",desc_uz:g("e_du"),desc_ru:g("e_dr")})}
 async function put(list){
+  if(!loaded){say("Akkauntlar yuklanmagan. Sahifani yangilang.");return false}
   try{const d=await api("/api/products",{method:"PUT",body:JSON.stringify({products:list})});items=d.products||list;say("Saqlandi",true);return true}
   catch(e){say(e.message);return false}
 }
 async function save(){
   read();const p=ed.p;
   if(!p.name_uz&&!p.name_ru){say("Nomini yozing");return}
+  if(!(p.price>0)){say("Narxni yozing (0 dan katta)");return}
   p.img=ed.imgs.join(" ");
   const list=ed.i<0?[...items,p]:items.map((x,i)=>i===ed.i?p:x);
   $("sv").disabled=true;
